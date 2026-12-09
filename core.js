@@ -48,7 +48,7 @@ const accts=()=>{try{return JSON.parse(localStorage.getItem('st_accounts')||'[]'
 const setAccts=a=>localStorage.setItem('st_accounts',JSON.stringify(a));
 let acct=null,KEY=null,DB=null,_saveT=null;
 
-const COLS=['clients','objects','works','acts','invoices','workers','time','pays','expenses','incomes','safety','tasks','photos','price'];
+const COLS=['clients','objects','works','acts','invoices','workers','time','pays','expenses','incomes','safety','tasks','photos','price','inventory'];
 function emptyDB(owner){const d={v:1,tomb:{},set:{u:0,owner:owner||'',form:'ip',company:'',director:'',inn:'',ogrn:'',addr:'',phone:'',email:'',bank:'',bik:'',rs:'',ks:'',taxRate:6,nextInv:1,warranty:12,penalty:0.1}};COLS.forEach(c=>d[c]=[]);return d}
 
 async function persistNow(){ if(!acct||!DB||!KEY)return; try{localStorage.setItem('st_d_'+acct.id,await encStr(KEY,JSON.stringify(DB)))}catch(e){console.error('save failed',e);toast(t('Could not save: storage full?'))} }
@@ -127,20 +127,45 @@ const billed=oid=>r2(sum(actsOf(oid).filter(a=>a.status!=='draft'),actTotal));
 const received=oid=>r2(sum(DB.incomes.filter(i=>i.oid===oid),i=>i.amount));
 const spentOn=oid=>r2(sum(DB.expenses.filter(e=>e.oid===oid),e=>e.amount));
 const timeCost=e=>e.units*e.rate;
-const laborOf=oid=>r2(sum(DB.time.filter(e=>e.oid===oid),timeCost)+sum(DB.pays.filter(p=>p.oid===oid&&p.kind==='bonus'),p=>p.amount)-sum(DB.pays.filter(p=>p.oid===oid&&p.kind==='fine'),p=>p.amount));
+/* --- contract price: agreed amount (or the estimate) + signed changes --- */
+const contractPrice=oid=>{const o=by('objects',oid);if(!o)return 0;return r2((o.price>0?+o.price:estTotal(oid))+sum(o.changes||[],c=>+c.delta||0))};
+/* --- pay terms per worker per job: fixed monthly salary / lump sum accrue by date; hour/day/piece/m2 work through logged entries --- */
+const dim=(y,m)=>new Date(y,m,0).getDate();
+function termAccr(w,oid,from,to){
+  let tot=0; const td=today();
+  for(const tm of (w.terms||[])){
+    if(oid&&tm.oid!==oid) continue; if(tm.type!=='month'&&tm.type!=='lump') continue;
+    const o=by('objects',tm.oid), a=tm.from||td; let b=tm.to||(o&&o.finished)||td; if(b>td) b=td;
+    if(tm.type==='lump'){ if(a<=td&&(!from||a>=from)&&(!to||a<=to)) tot+=+tm.rate||0; continue }
+    let lo=from&&from>a?from:a, hi=to&&to<b?to:b; if(lo>hi) continue;
+    let y=+lo.slice(0,4), m=+lo.slice(5,7);
+    for(;;){ const ms=`${y}-${String(m).padStart(2,'0')}-01`, me=`${y}-${String(m).padStart(2,'0')}-${String(dim(y,m)).padStart(2,'0')}`; if(ms>hi) break;
+      const s=lo>ms?lo:ms, e=hi<me?hi:me; const days=Math.round((new Date(e+'T12:00:00')-new Date(s+'T12:00:00'))/864e5)+1;
+      tot+=(+tm.rate||0)*days/dim(y,m); m++; if(m>12){m=1;y++} }
+  }
+  return r2(tot);
+}
+function workerJobBal(w,oid){
+  const te=DB.time.filter(e=>e.wid===w.id&&e.oid===oid), pe=DB.pays.filter(p=>p.wid===w.id&&p.oid===oid);
+  const earned=r2(sum(te,timeCost)+termAccr(w,oid)+sum(pe.filter(p=>p.kind==='bonus'),p=>p.amount)-sum(pe.filter(p=>p.kind==='fine'),p=>p.amount));
+  const paid=r2(sum(pe.filter(p=>p.kind==='advance'||p.kind==='salary'),p=>p.amount));
+  return {earned,paid,bal:r2(earned-paid)};
+}
+const laborOf=oid=>r2(sum(DB.time.filter(e=>e.oid===oid),timeCost)+sum(DB.pays.filter(p=>p.oid===oid&&p.kind==='bonus'),p=>p.amount)-sum(DB.pays.filter(p=>p.oid===oid&&p.kind==='fine'),p=>p.amount)+sum(DB.workers,w=>termAccr(w,oid)));
 function objFin(oid){
-  const contract=estTotal(oid), bl=billed(oid), rc=received(oid), ex=spentOn(oid), lb=laborOf(oid), plan=estCost(oid);
+  const contract=contractPrice(oid), bl=billed(oid), rc=received(oid), ex=spentOn(oid), lb=laborOf(oid), plan=estCost(oid);
   const cost=r2(ex+lb), profit=r2(bl-cost), forecast=r2(contract-Math.max(cost,plan));
-  return {contract,billed:bl,received:rc,owed:r2(bl-rc),spent:ex,labor:lb,cost,profit,plan,forecast,margin:bl>0?profit/bl:null,doneShare:contract>0?bl/contract:0};
+  return {contract,estimate:estTotal(oid),billed:bl,received:rc,owed:r2((contract>0?Math.min(bl,contract):bl)-rc),spent:ex,labor:lb,cost,profit,plan,forecast,margin:bl>0?profit/bl:null,doneShare:contract>0?bl/contract:0};
 }
 function wStats(wid,from,to){
+  const w0=by('workers',wid)||{};
   const inR=d=>(!from||d>=from)&&(!to||d<=to);
   const te=DB.time.filter(e=>e.wid===wid&&inR(e.date)), pe=DB.pays.filter(p=>p.wid===wid&&inR(p.date));
-  const units=sum(te,e=>e.units), accrued=r2(sum(te,timeCost)), bonus=r2(sum(pe.filter(p=>p.kind==='bonus'),p=>p.amount)), fine=r2(sum(pe.filter(p=>p.kind==='fine'),p=>p.amount));
+  const units=sum(te,e=>e.units), accrued=r2(sum(te,timeCost)+termAccr(w0,null,from,to)), bonus=r2(sum(pe.filter(p=>p.kind==='bonus'),p=>p.amount)), fine=r2(sum(pe.filter(p=>p.kind==='fine'),p=>p.amount));
   const advance=r2(sum(pe.filter(p=>p.kind==='advance'),p=>p.amount)), salary=r2(sum(pe.filter(p=>p.kind==='salary'),p=>p.amount));
   return {units,accrued,bonus,fine,advance,salary,paid:r2(advance+salary),balance:r2(accrued+bonus-fine-advance-salary)};
 }
-const unitLabel=w=>({hour:t('h'),day:t('days'),piece:t('pcs')}[w?w.payType:'hour']||t('h'));
+const unitLabel=(w,pt)=>({hour:t('h'),day:t('days'),month:t('days'),lump:t('days'),piece:t('pcs'),m2:'м²'}[pt||(w?w.payType:'hour')]||t('h'));
 const lastBriefing=wid=>DB.safety.filter(s=>(s.wids||[]).includes(wid)).map(s=>s.date).sort().pop()||'';
 function cashEntries(){
   const out=[];

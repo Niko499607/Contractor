@@ -11,7 +11,7 @@ const hdr=(arr)=>`<table class="dkv">${arr.map(([a,b])=>`<tr><td>${a}</td><td>${
 function groupBySec(lines){const m=new Map();lines.forEach(l=>{const k=l.sec||'';if(!m.has(k))m.set(k,[]);m.get(k).push(l)});return m}
 
 function docContract(oid){
-  const o=by('objects',oid),c=co(),k=cu(o),tot=estTotal(oid),s=DB.set;
+  const o=by('objects',oid),c=co(),k=cu(o),tot=contractPrice(oid),s=DB.set;
   const pre=o.prepay??30,warr=o.warranty??s.warranty??12,pen=o.penalty??s.penalty??0.1;
   const no=o.cno||'___',dt=o.cdate;
   return {title:'Договор подряда',orient:'portrait',html:`
@@ -97,7 +97,7 @@ function docKS2(aid){
   return {title:'КС-2 №'+a.no,orient:'portrait',html:`${ksHeader(a,o,'КС-2')}
 <h2 class="c">АКТ О ПРИЁМКЕ ВЫПОЛНЕННЫХ РАБОТ</h2>
 <table class="dt small"><thead><tr><th>Номер документа</th><th>Дата составления</th><th colspan="2">Отчётный период</th><th>Сметная (договорная) стоимость, руб.</th></tr><tr><th></th><th></th><th>с</th><th>по</th><th></th></tr></thead>
-<tbody><tr><td class="c">${a.no}</td><td class="c">${fd(a.date)}</td><td class="c">${fd(a.from)}</td><td class="c">${fd(a.to)}</td><td class="r">${f2(estTotal(o.id))}</td></tr></tbody></table>
+<tbody><tr><td class="c">${a.no}</td><td class="c">${fd(a.date)}</td><td class="c">${fd(a.from)}</td><td class="c">${fd(a.to)}</td><td class="r">${f2(contractPrice(o.id))}</td></tr></tbody></table>
 <p>Подрядчик сдал, а Заказчик принял следующие выполненные работы:</p>
 <table class="dt"><thead><tr><th>№ п/п</th><th>Номер единичной расценки</th><th>Наименование работ</th><th>Ед. изм.</th><th>Количество</th><th>Цена за ед., руб.</th><th>Стоимость, руб.</th></tr>
 <tr class="nums"><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th></tr></thead><tbody>${body||'<tr><td colspan="7" class="c">—</td></tr>'}</tbody>
@@ -168,13 +168,13 @@ function docTimesheet(oid,month){
 function payRow(w,from,to,oid){
   const inR=d=>d>=from&&d<=to;
   const te=DB.time.filter(e=>e.wid===w.id&&inR(e.date)&&(!oid||e.oid===oid)), pe=DB.pays.filter(p=>p.wid===w.id&&inR(p.date)&&(!oid||p.oid===oid));
-  const units=sum(te,e=>e.units),acc=r2(sum(te,timeCost)),bon=r2(sum(pe.filter(p=>p.kind==='bonus'),p=>p.amount)),fin=r2(sum(pe.filter(p=>p.kind==='fine'),p=>p.amount)),paid=r2(sum(pe.filter(p=>p.kind==='advance'||p.kind==='salary'),p=>p.amount));
+  const units=sum(te,e=>e.units),acc=r2(sum(te,timeCost)+termAccr(w,oid||null,from,to)),bon=r2(sum(pe.filter(p=>p.kind==='bonus'),p=>p.amount)),fin=r2(sum(pe.filter(p=>p.kind==='fine'),p=>p.amount)),paid=r2(sum(pe.filter(p=>p.kind==='advance'||p.kind==='salary'),p=>p.amount));
   return {units,acc,bon,fin,paid,due:r2(acc+bon-fin-paid)};
 }
 function docPayroll(from,to,oid){
   const o=oid?by('objects',oid):null; let n=0,T={acc:0,bon:0,fin:0,paid:0,due:0};
   const rows=DB.workers.map(w=>({w,r:payRow(w,from,to,oid)})).filter(x=>x.r.units||x.r.acc||x.r.bon||x.r.fin||x.r.paid).map(({w,r})=>{n++;for(const k in T)T[k]+=r[k];
-    return `<tr><td class="c">${n}</td><td>${esc(w.name)}<br><small>${esc(w.role||'')}</small></td><td class="r">${fq(r.units)} ${w.payType==='day'?'дн.':w.payType==='piece'?'ед.':'ч'}</td><td class="r">${f2(w.rate)}</td><td class="r">${f2(r.acc)}</td><td class="r">${f2(r.bon)}</td><td class="r">${f2(r.fin)}</td><td class="r">${f2(r.paid)}</td><td class="r"><b>${f2(r.due)}</b></td><td></td></tr>`}).join('');
+    return `<tr><td class="c">${n}</td><td>${esc(w.name)}<br><small>${esc(w.role||'')}</small></td><td class="r">${fq(r.units)} ${w.payType==='day'?'дн.':w.payType==='piece'?'ед.':'ч'}</td><td class="r">${rateTxt(w,oid)}</td><td class="r">${f2(r.acc)}</td><td class="r">${f2(r.bon)}</td><td class="r">${f2(r.fin)}</td><td class="r">${f2(r.paid)}</td><td class="r"><b>${f2(r.due)}</b></td><td></td></tr>`}).join('');
   return {title:'Ведомость',orient:'landscape',html:`<h2 class="c">РАСЧЁТНО-ПЛАТЁЖНАЯ ВЕДОМОСТЬ</h2>
 <p class="c">${esc(co().name)} · ${o?'Объект: «'+esc(o.name)+'» · ':''}за период с ${fd(from)} по ${fd(to)}</p>
 <table class="dt"><thead><tr><th>№</th><th>ФИО, должность</th><th>Отработано</th><th>Ставка, руб.</th><th>Начислено, руб.</th><th>Премия, руб.</th><th>Удержано, руб.</th><th>Выплачено (авансы), руб.</th><th>К выплате, руб.</th><th>Подпись о получении</th></tr></thead>

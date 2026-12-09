@@ -165,8 +165,8 @@ ${list.length?list.sort((a,b)=>(b.u||0)-(a.u||0)).map(objRow).join(''):empty('No
 function formObject(id,cid){
   const o=id?by('objects',id):{status:'quote',cid:cid||'',mat:'contractor',prepay:30,warranty:DB.set.warranty,penalty:DB.set.penalty};
   openForm({title:id?'Edit job':'New job',data:o,
-    fields:[{k:'name',l:'Job name',t:'text',req:1,ph:'Apartment 45, Lenina 12'},{k:'cid',l:'Client',t:'sel',o:cliOpts},{k:'address',l:'Address',t:'text'},{k:'status',l:'Status',t:'sel',o:()=>OBJ_ST.map(([a,b])=>[a,t(b)]),half:1},{k:'mat',l:'Materials by',t:'sel',half:1,o:()=>[['contractor',t('Contractor')],['client',t('Client')],['mixed',t('Mixed')]]},
-      {k:'start',l:'Start',t:'date',half:1},{k:'end',l:'Finish',t:'date',half:1},{k:'cno',l:'Contract №',t:'text',half:1},{k:'cdate',l:'Contract date',t:'date',half:1},
+    fields:[{k:'name',l:'Job name',t:'text',req:1,ph:'Apartment 45, Lenina 12'},{k:'cid',l:'Client',t:'sel',o:cliOpts},{k:'address',l:'Address',t:'text'},...objStatusField(o),{k:'mat',l:'Materials by',t:'sel',half:1,o:()=>[['contractor',t('Contractor')],['client',t('Client')],['mixed',t('Mixed')]]},
+      {k:'start',l:'Start',t:'date',half:1},{k:'end',l:'Finish',t:'date',half:1},{k:'price',l:'Agreed contract price, ₽',t:'num',hint:'Leave empty to use the estimate total. Price changes are added on the job page.'},{k:'cno',l:'Contract №',t:'text',half:1},{k:'cdate',l:'Contract date',t:'date',half:1},
       {k:'prepay',l:'Prepayment %',t:'num',half:1},{k:'warranty',l:'Warranty, months',t:'num',half:1},{k:'penalty',l:'Penalty % per day',t:'num'},{k:'note',l:'Notes',t:'area'}],
     onSave:v=>{const r=put('objects',Object.assign({},o,v,{id:o.id||uid()}));if(!id)setTimeout(()=>go('object/'+r.id),0)},
     onDelete:id?()=>{delObject(id);go('objects')}:null});
@@ -181,12 +181,15 @@ PAGES.object=()=>{
   const tabs=[['overview','Overview'],['estimate','Estimate'],['acts','Acts'],['money','Money'],['time','Hours'],['photos','Photos']];
   let body='';
   if(tab==='overview'){
-    body=`<div class="tiles"><div class="tile"><small>${t('Contract (estimate)')}</small><b>${fm(f.contract)}</b></div><div class="tile"><small>${t('Billed by acts')}</small><b>${fm(f.billed)}</b></div><div class="tile"><small>${t('Received')}</small><b class="pos">${fm(f.received)}</b></div><div class="tile ${f.owed>0?'warnb':''}"><small>${f.owed<0?t('Prepaid'):t('Client owes')}</small><b>${fm(Math.abs(f.owed))}</b></div></div>
+    body=`<div class="tiles"><div class="tile"><small>${t('Contract price')}</small><b>${fm(f.contract)}</b></div><div class="tile"><small>${t('Billed by acts')}</small><b>${fm(f.billed)}</b></div><div class="tile"><small>${t('Received')}</small><b class="pos">${fm(f.received)}</b></div><div class="tile ${f.owed>0?'warnb':''}"><small>${f.owed<0?t('Prepaid'):t('Client owes')}</small><b>${fm(Math.abs(f.owed))}</b></div></div>
 <div class="tiles"><div class="tile"><small>${t('Materials & expenses')}</small><b>${fm(f.spent)}</b></div><div class="tile"><small>${t('Labour cost')}</small><b>${fm(f.labor)}</b></div><div class="tile ${f.profit<0?'neg':''}"><small>${t('Profit so far')}</small><b>${fm(f.profit)}</b>${f.margin!=null?`<small>${Math.round(f.margin*100)}%</small>`:''}</div><div class="tile ${f.forecast<0?'neg':''}"><small>${t('Forecast profit')}</small><b>${fm(f.forecast)}</b></div></div>
 <div class="bar big"><i style="width:${Math.min(100,Math.round(f.doneShare*100))}%"></i></div><p class="mut">${Math.round(f.doneShare*100)}% ${t('of the estimate is billed')}</p>
+${lifecycleCard(o)}
+${priceCard(o)}
 ${card('Quick actions',`<div class="quick wrap">${btn('qHours','⏱ '+t('Log hours'),`data-oid="${o.id}"`)}${btn('qExp','− '+t('Expense'),`data-oid="${o.id}"`)}${btn('qInc','+ '+t('Income'),`data-oid="${o.id}"`)}${btn('newAct','＋ '+t('New act (КС-2)'),`data-oid="${o.id}"`)}${btn('newInv','🧾 '+t('Invoice'),`data-oid="${o.id}"`)}${btn('qBrief','🦺 '+t('Safety briefing'),`data-oid="${o.id}"`)}</div>`)}
 ${card('Documents',`<div class="quick wrap">${btn('doc','📄 '+t('Contract'),`data-k="contract" data-oid="${o.id}"`)}${btn('doc','📋 '+t('Estimate'),`data-k="estimate" data-oid="${o.id}"`)}${btn('doc','✉ '+t('Quotation (КП)'),`data-k="kp" data-oid="${o.id}"`)}${btn('doc','🦺 '+t('Safety journal'),`data-k="safety" data-oid="${o.id}"`)}${btn('doc','🗓 '+t('Timesheet'),`data-k="timesheet" data-oid="${o.id}" data-month="${today().slice(0,7)}"`)}${btn('doc','💵 '+t('Payroll sheet'),`data-k="payroll" data-oid="${o.id}" data-from="${today().slice(0,7)}-01" data-to="${today()}"`)}</div><p>${btn('kpSet',t('Quotation settings'),`data-id="${o.id}"`,'sm')}</p>`)}
-${card('Details',kvs([['Client',c?`<a href="#/client/${c.id}">${esc(c.name)}</a>`:''],['Phone',c&&c.phone?`<a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>`:''],['Address',esc(o.address||'')],['Status',chip(stLabel(OBJ_ST,o.status),stCls[o.status])],['Contract №',esc(o.cno||'')+(o.cdate?' · '+fd(o.cdate):'')],['Dates',(o.start?fd(o.start):'')+(o.end?' → '+fd(o.end):'')],['Notes',esc(o.note||'')]]),btn('editObj',t('Edit'),`data-id="${o.id}"`,'sm'))}`;
+${jobCrewCard(o)}
+${card('Details',kvs([['Client',c?`<a href="#/client/${c.id}">${esc(c.name)}</a>`:''],['Phone',c&&c.phone?`<a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>`:''],['Address',esc(o.address||'')],['Status',chip(stLabel(OBJ_ST,o.status),stCls[o.status])],['Contract №',esc(o.cno||'')+(o.cdate?' · '+fd(o.cdate):'')],['Dates',(o.start?fd(o.start):'')+(o.end?' → '+fd(o.end):'')],['Started',o.started?fd(o.started):''],['Finished',o.finished?fd(o.finished):''],['Notes',esc(o.note||'')]]),btn('editObj',t('Edit'),`data-id="${o.id}"`,'sm'))}`;
   }
   if(tab==='estimate'){
     const ws=worksOf(o.id); let rows='';
@@ -272,7 +275,7 @@ A.invFromAct=d=>{const a=by('acts',d.id);newInvoice(a.oid,a)};
 /* ---------- invoices ---------- */
 function invRow(i){return `<div class="row"><div class="rl" data-a="editInv" data-id="${i.id}"><b>${t('Invoice')} №${esc(i.no)} · ${fd(i.date)}</b><small>${esc(i.title)}</small></div><div class="rr">${chip(i.paid?t('Paid'):t('Unpaid'),i.paid?'ok':'warn')}<b>${fm(i.amount)}</b><span class="mini">${btn('doc','🖨',`data-k="invoice" data-iid="${i.id}"`,'sm')}${i.paid?'':btn('payInv','✓',`data-id="${i.id}"`,'sm')}</span></div></div>`}
 function newInvoice(oid,act){
-  const o=by('objects',oid),tot=estTotal(oid),pre=r2(tot*(o.prepay??30)/100);
+  const o=by('objects',oid),tot=contractPrice(oid),pre=r2(tot*(o.prepay??30)/100);
   const d={no:String(DB.set.nextInv||1),date:today(),amount:act?actTotal(act):pre,title:act?`Оплата выполненных работ по акту № ${act.no} от ${fd(act.date)}`:`Предоплата по договору № ${o.cno||'___'} (объект «${o.name}»)`};
   openForm({title:'New invoice',data:d,fields:[{k:'no',l:'Invoice №',t:'text',half:1,req:1},{k:'date',l:'Date',t:'date',half:1},{k:'amount',l:'Amount, ₽',t:'num',req:1},{k:'title',l:'Description',t:'area'}],
     onSave:v=>{const r=put('invoices',{id:uid(),oid,aid:act?act.id:'',no:v.no,date:v.date||today(),amount:v.amount,title:v.title,paid:false});if(String(v.no)===String(DB.set.nextInv)){DB.set.nextInv=(+v.no||0)+1;DB.set.u=Date.now()}setTimeout(()=>openDoc('invoice',{iid:r.id}),0)}});

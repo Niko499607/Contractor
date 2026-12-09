@@ -1,7 +1,7 @@
 'use strict';
 /* ================= money rows / quick forms ================= */
 function cashRow(c){const o=c.oid?oName(c.oid):'';return `<div class="row" data-a="editCash" data-col="${c.col}" data-id="${c.id}"><div class="rl"><b>${esc(c.title)}</b><small>${fd(c.date)}${o?' · '+esc(o):''}</small></div><div class="rr"><b class="${c.amt<0?'neg':'pos'}">${c.amt<0?'−':'+'}${fm(Math.abs(c.amt))}</b></div></div>`}
-function timeRow(e){const w=by('workers',e.wid);return `<div class="row" data-a="editTime" data-id="${e.id}"><div class="rl"><b>${esc(wName(e.wid))}</b><small>${fd(e.date)} · ${esc(oName(e.oid))}${e.note?' · '+esc(e.note):''}</small></div><div class="rr"><b>${fq(e.units)} ${unitLabel(w)}</b><small>${fm(timeCost(e))}</small></div></div>`}
+function timeRow(e){const w=by('workers',e.wid);return `<div class="row" data-a="editTime" data-id="${e.id}"><div class="rl"><b>${esc(wName(e.wid))}</b><small>${fd(e.date)} · ${esc(oName(e.oid))}${e.note?' · '+esc(e.note):''}</small></div><div class="rr"><b>${fq(e.units)} ${unitLabel(w,e.pt)}</b><small>${fm(timeCost(e))}</small></div></div>`}
 A.editCash=d=>({incomes:formIncome,expenses:formExpense,pays:formPay}[d.col])(d.id);
 function formExpense(id,oid){const e=id?by('expenses',id):{date:today(),oid:oid||'',cat:'materials'};
   openForm({title:id?'Edit expense':'New expense',data:e,fields:[{k:'date',l:'Date',t:'date',half:1},{k:'amount',l:'Amount, ₽',t:'num',half:1,req:1},{k:'cat',l:'Category',t:'sel',o:()=>CATS.map(([a,b])=>[a,t(b)])},{k:'oid',l:'Job',t:'sel',o:()=>objOpts('General / overhead')},{k:'supplier',l:'Supplier / shop',t:'text'},{k:'desc',l:'What for',t:'text'}],
@@ -10,11 +10,11 @@ function formIncome(id,oid){const e=id?by('incomes',id):{date:today(),oid:oid||'
   openForm({title:id?'Edit income':'New income',data:e,fields:[{k:'date',l:'Date',t:'date',half:1},{k:'amount',l:'Amount, ₽',t:'num',half:1,req:1},{k:'oid',l:'Job',t:'sel',o:()=>objOpts('General / overhead')},{k:'note',l:'Note',t:'text',ph:t('Prepayment, stage 1, …')}],
     onSave:v=>{put('incomes',Object.assign({},e,v,{id:e.id||uid(),date:v.date||today()}))},onDelete:id?()=>del('incomes',id):null})}
 const PAYK=()=>[['advance',t('Advance')],['salary',t('Salary')],['bonus',t('Bonus (adds to owed)')],['fine',t('Deduction (reduces owed)')]];
-function formPay(id,wid,kind){const e=id?by('pays',id):{date:today(),wid:wid||'',kind:kind||'advance',oid:''};
+function formPay(id,wid,kind,oid){const w0=wid?by('workers',wid):null, e=id?by('pays',id):{date:today(),wid:wid||'',kind:kind||'advance',oid:oid||(w0&&(w0.oids||[]).length===1?w0.oids[0]:'')};
   if(!DB.workers.length){toast(t('Add a worker first'));return}
-  openForm({title:id?'Edit payment':'Payment to worker',data:e,fields:[{k:'wid',l:'Worker',t:'sel',o:()=>wrkOpts()},{k:'kind',l:'Type',t:'sel',o:PAYK,half:1},{k:'amount',l:'Amount, ₽',t:'num',half:1,req:1},{k:'date',l:'Date',t:'date',half:1},{k:'oid',l:'Job (optional)',t:'sel',o:()=>objOpts('— any —'),half:1},{k:'note',l:'Note',t:'text'}],
+  openForm({title:id?'Edit payment':'Payment to worker',data:e,fields:[{k:'wid',l:'Worker',t:'sel',o:()=>wrkOpts()},{k:'kind',l:'Type',t:'sel',o:PAYK,half:1},{k:'amount',l:'Amount, ₽',t:'num',half:1,req:1},{k:'date',l:'Date',t:'date',half:1},{k:'oid',l:'Job (counts toward that job’s payroll)',t:'sel',o:()=>objOpts('— any —'),half:1},{k:'note',l:'Note',t:'text'}],
     onSave:v=>{put('pays',Object.assign({},e,v,{id:e.id||uid(),date:v.date||today()}))},onDelete:id?()=>del('pays',id):null})}
-A.payWorker=d=>formPay(null,d.wid,d.kind);
+A.payWorker=d=>formPay(null,d.wid,d.kind,d.oid);
 function formTask(id,oid,cid){const e=id?by('tasks',id):{oid:oid||'',cid:cid||'',due:''};
   openForm({title:id?'Edit task':'New task',data:e,fields:[{k:'text',l:'Task',t:'text',req:1},{k:'due',l:'Due date',t:'date',half:1},{k:'oid',l:'Job',t:'sel',o:()=>objOpts('— none —'),half:1},{k:'done',l:'Done',t:'chk'}],
     onSave:v=>{put('tasks',Object.assign({},e,v,{id:e.id||uid()}))},onDelete:id?()=>del('tasks',id):null})}
@@ -25,7 +25,7 @@ A.qHours=d=>{
   const ws=DB.workers.filter(w=>w.active!==false); if(!ws.length){toast(t('Add a worker first'));return}
   openForm({title:'Log hours for a day',data:{date:today(),oid:d.oid||''},fields:[{k:'date',l:'Date',t:'date',half:1},{k:'oid',l:'Job',t:'sel',o:()=>objOpts('General / overhead'),half:1}],
     extra:`<div class="plist">${ws.map(w=>`<div class="prow"><span><b>${esc(w.name)}</b><small>${esc(w.role||'')} · ${fn(w.rate)} ₽/${unitLabel(w)}</small></span><input data-wid="${w.id}" inputmode="decimal" placeholder="${w.payType==='day'?1:w.payType==='piece'?'':8}"></div>`).join('')}</div><small>${t('Leave empty for people who did not work. Use “h” for hourly, days for daily, pieces for piece-rate.')}</small>`,
-    onSave:(v,f)=>{let n=0;$$('input[data-wid]',f).forEach(i=>{const u=num(i.value);if(u>0){const w=by('workers',i.dataset.wid);put('time',{id:uid(),wid:w.id,oid:v.oid,date:v.date||today(),units:u,rate:w.rate,note:''});n++}});toast(n+' '+t('entries saved'))}});
+    onSave:(v,f)=>{let n=0;$$('input[data-wid]',f).forEach(i=>{const u=num(i.value);if(u>0){const w=by('workers',i.dataset.wid);put('time',Object.assign({id:uid(),wid:w.id,oid:v.oid,date:v.date||today(),units:u,note:''},rateFor(w,v.oid,v.date||today())));n++}});toast(n+' '+t('entries saved'))}});
 };
 A.qBrief=d=>formSafety(null,d.oid);
 function formSafety(id,oid){const e=id?by('safety',id):{date:today(),oid:oid||'',type:'primary',instructor:DB.set.director||'',wids:[]};
@@ -36,8 +36,8 @@ function formSafety(id,oid){const e=id?by('safety',id):{date:today(),oid:oid||''
 PAGES.people=()=>{
   const tab=R.q.t||'crew', m=today().slice(0,7); let body='';
   if(tab==='crew'){
-    body=DB.workers.length?DB.workers.sort((a,b)=>(b.active!==false)-(a.active!==false)||a.name.localeCompare(b.name,lang)).map(w=>{const s=wStats(w.id),sm=wStats(w.id,m+'-01',m+'-31'),lb=lastBriefing(w.id);const warn=[];if(w.active!==false&&(!lb||lb<addDays(today(),-180)))warn.push('🦺');if(w.med&&w.med<=addDays(today(),30))warn.push('⚕');
-      return `<a class="row ${w.active===false?'dim':''}" href="#/worker/${w.id}"><div class="rl"><b>${esc(w.name)} ${warn.join(' ')}</b><small>${esc(w.role||'')} · ${fn(w.rate)} ₽/${unitLabel(w)} · ${t('this month')}: ${fq(sm.units)} ${unitLabel(w)}</small></div><div class="rr"><small>${s.balance>=0?t('you owe'):t('advanced')}</small><b class="${s.balance>0?'warnt':''}">${fm(Math.abs(s.balance))}</b></div></a>`}).join(''):empty('No workers yet. Add the people who work for you.');
+    body=crewBar()+(DB.workers.length?crewFiltered().sort((a,b)=>(b.active!==false)-(a.active!==false)||a.name.localeCompare(b.name,lang)).map(w=>{const s=wStats(w.id),sm=wStats(w.id,m+'-01',m+'-31'),lb=lastBriefing(w.id);const warn=[];if(w.active!==false&&(!lb||lb<addDays(today(),-180)))warn.push('🦺');if(w.med&&w.med<=addDays(today(),30))warn.push('⚕');if(['patentTo','migTo','pExp','insTo'].some(k=>w[k]&&w[k]<=addDays(today(),30)))warn.push('🛂');
+      return `<a class="row ${w.active===false?'dim':''}" href="#/worker/${w.id}"><div class="rl"><b>${esc(w.name)} ${warn.join(' ')} ${empChip(w)}</b><small>${esc(w.role||'')} · ${fn(w.rate)} ₽/${unitLabel(w)} · ${t('this month')}: ${fq(sm.units)} ${unitLabel(w)}</small></div><div class="rr"><small>${s.balance>=0?t('you owe'):t('advanced')}</small><b class="${s.balance>0?'warnt':''}">${fm(Math.abs(s.balance))}</b></div></a>`}).join(''):empty('No workers yet. Add the people who work for you.'));
   }
   if(tab==='time'){
     const mm=R.q.m||m, es=DB.time.filter(e=>monthOf(e.date)===mm).sort((a,b)=>b.date.localeCompare(a.date));
@@ -52,7 +52,7 @@ PAGES.people=()=>{
 };
 C.monthF=(el,d)=>{const q=Object.assign({},R.q,{[d.k]:el.value});location.hash='#/'+R.page+(R.id?'/'+R.id:'')+'?'+new URLSearchParams(q)};
 function formWorker(id){const w=id?by('workers',id):{active:true,payType:'hour',hired:today()};
-  openForm({title:id?'Edit worker':'New worker',data:w,fields:[{k:'name',l:'Full name',t:'text',req:1},{k:'role',l:'Trade / position',t:'text',ph:t('Plasterer, tiler, helper…')},{k:'payType',l:'Pay is per',t:'sel',half:1,o:()=>[['hour',t('Hour')],['day',t('Day / shift')],['piece',t('Piece / unit')]]},{k:'rate',l:'Rate, ₽',t:'num',half:1},{k:'phone',l:'Phone',t:'tel'},{k:'hired',l:'Started',t:'date',half:1},{k:'med',l:'Medical check valid until',t:'date',half:1},{k:'active',l:'Active (shows in daily log)',t:'chk'},{k:'note',l:'Notes',t:'area'}],
+  openForm({title:id?'Edit worker':'New worker',data:w,fields:[{k:'name',l:'Full name',t:'text',req:1},{k:'role',l:'Trade / position',t:'text',ph:t('Plasterer, tiler, helper…')},{k:'payType',l:'Pay is per',t:'sel',half:1,o:()=>[['hour',t('Hour')],['day',t('Day / shift')],['piece',t('Piece / unit')]]},{k:'rate',l:'Rate, ₽',t:'num',half:1},{k:'phone',l:'Phone',t:'tel'},{k:'emp',l:'Employment at my ИП',t:'sel',o:()=>[['',t('Not set')],['official',t('Official (employed by my ИП)')],['unofficial',t('Unofficial (informal work)')]]},{k:'empDoc',l:'Contract / order №',t:'text',half:1,hint:'Only if official'},{k:'empDate',l:'Employed since',t:'date',half:1},{k:'hired',l:'Started',t:'date',half:1},{k:'med',l:'Medical check valid until',t:'date',half:1},{k:'active',l:'Active (shows in daily log)',t:'chk'},{k:'note',l:'Notes',t:'area'}],
     onSave:v=>{const r=put('workers',Object.assign({},w,v,{id:w.id||uid()}));if(!id)setTimeout(()=>go('worker/'+r.id),0)},onDelete:id?()=>{if(DB.time.some(e=>e.wid===id)||DB.pays.some(p=>p.wid===id)){toast(t('Has history — mark as not active instead'));return}del('workers',id);go('people')}:null})}
 A.newWorker=()=>formWorker(); A.editWorker=d=>formWorker(d.id);
 PAGES.worker=()=>{
@@ -61,7 +61,10 @@ PAGES.worker=()=>{
   return `<div class="page"><div class="ph"><a class="back" href="#/people">←</a><h1>${esc(w.name)}</h1>${w.active===false?chip(t('not active'),'mute'):''}</div><p class="mut">${esc(w.role||'')} · ${fn(w.rate)} ₽/${unitLabel(w)}${w.phone?` · <a href="tel:${esc(w.phone)}">${esc(w.phone)}</a>`:''}</p>
 <div class="tiles"><div class="tile"><small>${t('Earned (all time)')}</small><b>${fm(s.accrued+s.bonus-s.fine)}</b></div><div class="tile"><small>${t('Paid (all time)')}</small><b>${fm(s.paid)}</b></div><div class="tile ${s.balance>0?'warnb':''}"><small>${s.balance>=0?t('You owe'):t('Advanced extra')}</small><b>${fm(Math.abs(s.balance))}</b></div><div class="tile"><small>${t('This month')}</small><b>${fq(sm.units)} ${unitLabel(w)}</b></div></div>
 <div class="quick wrap">${btn('payWorker','₽ '+t('Advance'),`data-wid="${w.id}" data-kind="advance"`,'pri')}${btn('payWorker','₽ '+t('Salary'),`data-wid="${w.id}" data-kind="salary"`)}${btn('payWorker','+ '+t('Bonus'),`data-wid="${w.id}" data-kind="bonus"`)}${btn('payWorker','− '+t('Deduction'),`data-wid="${w.id}" data-kind="fine"`)}${btn('editWorker','✎',`data-id="${w.id}"`)}</div>
-${card('Safety & papers',kvs([['Last safety briefing',lb?fd(lb):`<span class="neg">${t('never')}</span>`],['Medical check until',w.med?fd(w.med):''],['Started',w.hired?fd(w.hired):''],['Notes',esc(w.note||'')]]),btn('qBrief','🦺 '+t('Briefing'),'','sm'))}
+${workerPlan(w)}
+${personalCard(w)}
+${termsCard(w)}
+${card('Safety & papers',kvs([['Employment',empChip(w)+(w.empDoc?' '+esc(w.empDoc):'')+(w.empDate?' · '+fd(w.empDate):'')],['Last safety briefing',lb?fd(lb):`<span class="neg">${t('never')}</span>`],['Medical check until',w.med?fd(w.med):''],['Started',w.hired?fd(w.hired):''],['Notes',esc(w.note||'')]]),btn('qBrief','🦺 '+t('Briefing'),'','sm'))}
 ${card('Payments',ps.length?ps.map(p=>`<div class="row" data-a="editCash" data-col="pays" data-id="${p.id}"><div class="rl"><b>${PAYK().find(x=>x[0]===p.kind)[1].split(' (')[0]}</b><small>${fd(p.date)}${p.oid?' · '+esc(oName(p.oid)):''}${p.note?' · '+esc(p.note):''}</small></div><div class="rr"><b>${fm(p.amount)}</b>${p.kind!=='fine'?`<span class="mini">${btn('doc','🧾',`data-k="receipt" data-pid="${p.id}"`,'sm')}</span>`:''}</div></div>`).join(''):empty('No payments yet'))}
 ${card('Recent hours',es.length?es.map(timeRow).join(''):empty('No hours yet'))}</div>`;
 };
@@ -90,7 +93,7 @@ ${card('By job',DB.objects.length?`<div class="tw"><table class="tb"><thead><tr>
 ${card('Expenses by category',(()=>{const m={};DB.expenses.forEach(e=>m[e.cat]=(m[e.cat]||0)+e.amount);const e=Object.entries(m).sort((a,b)=>b[1]-a[1]);return e.length?e.map(([c,v])=>`<div class="row"><div class="rl"><b>${t(catLabel(c))}</b></div><div class="rr"><b>${fm(v)}</b></div></div>`).join(''):empty('No expenses')})())}
 <p class="mut">${t('Tax column = income × the tax rate from Settings. It is only a reserve estimate — confirm with your accountant.')}</p>`;
   }
-  return `<div class="page"><div class="ph"><h1>${t('Money')}</h1></div><div class="quick wrap">${btn('qInc','+ '+t('Income'),'','pri')}${btn('qExp','− '+t('Expense'))}${btn('payWorker','₽ '+t('Pay worker'))}</div>
+  return `<div class="page"><div class="ph"><h1>${t('Money')}</h1></div><div class="quick wrap">${btn('qInc','+ '+t('Income'),'','pri')}${btn('qExp','− '+t('Expense'))}${btn('payWorker','₽ '+t('Pay worker'))}${btn('bankImport','📥 '+t('Import bank statement'))}</div>
 <div class="tabs">${[['book','Cash book'],['inv','Invoices'],['rep','Reports']].map(([k,l])=>`<a class="${tab===k?'on':''}" href="#/money?t=${k}">${t(l)}</a>`).join('')}</div>${body}</div>`;
 };
 
@@ -113,7 +116,7 @@ A.hub=(d,el)=>{const c=el.closest('.card'),v=n=>{const x=c.querySelector(`[name=
 
 /* ================= MORE / CLIENTS / TASKS / SAFETY / PRICE / GLOSSARY ================= */
 PAGES.more=()=>{
-  const L2=[['clients','people','Clients & leads','Pipeline from first call to signed contract'],['tasks','docs','Tasks & reminders','Tasks & reminders'],['safety','objects','Safety briefings','Journal of instructions for your crew'],['price','money','Price list','Your standard works and prices'],['glossary','docs','Glossary RU ⇄ EN','Construction terms and document names'],['settings','more','Settings & backup','Company details, language, account, backup']];
+  const L2=[['clients','people','Clients & leads','Pipeline from first call to signed contract'],['tasks','docs','Tasks & reminders','Tasks & reminders'],['safety','objects','Safety briefings','Journal of instructions for your crew'],['inventory','objects','Inventory','Tools, machines and tech you own'],['price','money','Price list','Your standard works and prices'],['glossary','docs','Glossary RU ⇄ EN','Construction terms and document names'],['settings','more','Settings & backup','Company details, language, account, backup']];
   return `<div class="page"><div class="ph"><h1>${t('More')}</h1></div>${L2.map(([p,i,a,b])=>`<a class="row big" href="#/${p}">${ico(i)}<div class="rl"><b>${t(a)}</b><small>${t(b)}</small></div><span>›</span></a>`).join('')}</div>`;
 };
 PAGES.clients=()=>{

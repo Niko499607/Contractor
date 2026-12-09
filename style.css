@@ -93,3 +93,8 @@ h1{font-size:23px;margin:4px 0 12px;letter-spacing:-.02em}.ph{display:flex;align
   body.viewing{overflow:visible;background:#fff}#docview{position:static!important;overflow:visible!important;background:#fff!important;display:block}
   .noprint{display:none!important}.sheet{box-shadow:none;margin:0;width:auto!important;padding:0;zoom:1!important}.sheet .dt tr{break-inside:avoid}.sheet h3{break-after:avoid}.sg{break-inside:avoid}
 }
+
+.wcal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:8px 0}.wcal .wh{text-align:center;font-size:11px;color:var(--mut,#888)}
+.wcal .d{min-height:44px;border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;cursor:pointer;line-height:1.15;user-select:none}
+.wcal .d b{font-size:11px}.wcal .d.td{outline:2px solid var(--ink);outline-offset:-2px}
+.calnav{display:flex;align-items:center;justify-content:space-between;gap:8px}.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px}.legend .lg{display:inline-flex;align-items:center;gap:5px}.legend i{width:10px;height:10px;border-radius:50%;display:inline-block}
