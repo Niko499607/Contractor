@@ -166,7 +166,7 @@ ${card('Defaults',`${inp('taxRate','Tax rate on income, %  (reserve estimate)','
 ${card('Language',`<p>${langPill()}</p><p class="mut">${t('Documents always print in Russian; the app interface switches.')}</p>`)}
 ${card('Backup & sync between phone and PC',`<p class="mut">${t('Your data lives on this device, encrypted. To use the app on another device: export here, import there. Importing merges — newer records win, nothing is overwritten blindly.')}</p><div class="quick wrap">${btn('exportData','⬇ '+t('Export backup'),'data-p="1"','pri')}${btn('exportData','⬇ '+t('Without photos'),'data-p=""')}${btn('importData','⬆ '+t('Import / merge'))}</div>`)}
 ${card('Account',`<p>${t('Signed in as')} <b>${esc(acct.login)}</b></p><div class="quick wrap">${btn('chPw','🔑 '+t('Change password'))}${btn('logout','⎋ '+t('Sign out'),'','pri')}</div><div class="quick wrap">${btn('sample',t('Load sample data'))}${btn('eraseData',t('Erase all business data'),'','danger')}${btn('delAcct',t('Delete account'),'','danger')}</div>`)}
-<p class="mut c">Foreman v1.0</p></div>`;
+<p class="mut c">Foreman v1.1</p></div>`;
 };
 C.set=(el,d)=>{const k=d.k;let v=el.value.trim();if(['taxRate','warranty','penalty','nextInv'].includes(k))v=num(v);DB.set[k]=v;DB.set.u=Date.now();save();toast(t('Saved'))};
 A.exportData=async d=>{await exportAll(!!d.p);toast(t('Backup downloaded'))};

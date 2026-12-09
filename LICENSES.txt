@@ -1,0 +1,3 @@
+Third-party components bundled with Foreman:
+- JSZip 3.10.1 (MIT) — https://github.com/Stuk/jszip — used to build .xlsx files.
+- Liberation Serif fonts (SIL Open Font License 1.1) — https://github.com/liberationfonts/liberation-fonts — used for documents and PDF export.
