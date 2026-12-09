@@ -52,7 +52,7 @@ PAGES.people=()=>{
 };
 C.monthF=(el,d)=>{const q=Object.assign({},R.q,{[d.k]:el.value});location.hash='#/'+R.page+(R.id?'/'+R.id:'')+'?'+new URLSearchParams(q)};
 function formWorker(id){const w=id?by('workers',id):{active:true,payType:'hour',hired:today()};
-  openForm({title:id?'Edit worker':'New worker',data:w,fields:[{k:'name',l:'Full name',t:'text',req:1},{k:'role',l:'Trade / position',t:'text',ph:t('Plasterer, tiler, helper…')},{k:'payType',l:'Pay is per',t:'sel',half:1,o:()=>[['hour',t('Hour')],['day',t('Day / shift')],['piece',t('Piece / unit')]]},{k:'rate',l:'Rate, ₽',t:'num',half:1},{k:'phone',l:'Phone',t:'tel'},{k:'emp',l:'Employment at my ИП',t:'sel',o:()=>[['',t('Not set')],['official',t('Official (employed by my ИП)')],['unofficial',t('Unofficial (informal work)')]]},{k:'empDoc',l:'Contract / order №',t:'text',half:1,hint:'Only if official'},{k:'empDate',l:'Employed since',t:'date',half:1},{k:'hired',l:'Started',t:'date',half:1},{k:'med',l:'Medical check valid until',t:'date',half:1},{k:'active',l:'Active (shows in daily log)',t:'chk'},{k:'note',l:'Notes',t:'area'}],
+  openForm({title:id?'Edit worker':'New worker',data:w,fields:[{k:'name',l:'Full name',t:'text',req:1},{k:'role',l:'Trade / position',t:'text',ph:t('Plasterer, tiler, helper…')},{k:'chief',l:'Reports to (chief / foreman)',t:'sel',o:()=>[['',t('— nobody —')],...wrkOpts().filter(x=>x[0]!==id)],hint:'Signs for the employer on handover acts; empty = you'},{k:'payType',l:'Pay is per',t:'sel',half:1,o:()=>[['hour',t('Hour')],['day',t('Day / shift')],['piece',t('Piece / unit')]]},{k:'rate',l:'Rate, ₽',t:'num',half:1},{k:'phone',l:'Phone',t:'tel'},{k:'emp',l:'Employment at my ИП',t:'sel',o:()=>[['',t('Not set')],['official',t('Official (employed by my ИП)')],['unofficial',t('Unofficial (informal work)')]]},{k:'empDoc',l:'Contract / order №',t:'text',half:1,hint:'Only if official'},{k:'empDate',l:'Employed since',t:'date',half:1},{k:'hired',l:'Started',t:'date',half:1},{k:'med',l:'Medical check valid until',t:'date',half:1},{k:'active',l:'Active (shows in daily log)',t:'chk'},{k:'note',l:'Notes',t:'area'}],
     onSave:v=>{const r=put('workers',Object.assign({},w,v,{id:w.id||uid()}));if(!id)setTimeout(()=>go('worker/'+r.id),0)},onDelete:id?()=>{if(DB.time.some(e=>e.wid===id)||DB.pays.some(p=>p.wid===id)){toast(t('Has history — mark as not active instead'));return}del('workers',id);go('people')}:null})}
 A.newWorker=()=>formWorker(); A.editWorker=d=>formWorker(d.id);
 PAGES.worker=()=>{
@@ -64,6 +64,7 @@ PAGES.worker=()=>{
 ${workerPlan(w)}
 ${personalCard(w)}
 ${termsCard(w)}
+${kitCard(w)}
 ${card('Safety & papers',kvs([['Employment',empChip(w)+(w.empDoc?' '+esc(w.empDoc):'')+(w.empDate?' · '+fd(w.empDate):'')],['Last safety briefing',lb?fd(lb):`<span class="neg">${t('never')}</span>`],['Medical check until',w.med?fd(w.med):''],['Started',w.hired?fd(w.hired):''],['Notes',esc(w.note||'')]]),btn('qBrief','🦺 '+t('Briefing'),'','sm'))}
 ${card('Payments',ps.length?ps.map(p=>`<div class="row" data-a="editCash" data-col="pays" data-id="${p.id}"><div class="rl"><b>${PAYK().find(x=>x[0]===p.kind)[1].split(' (')[0]}</b><small>${fd(p.date)}${p.oid?' · '+esc(oName(p.oid)):''}${p.note?' · '+esc(p.note):''}</small></div><div class="rr"><b>${fm(p.amount)}</b>${p.kind!=='fine'?`<span class="mini">${btn('doc','🧾',`data-k="receipt" data-pid="${p.id}"`,'sm')}</span>`:''}</div></div>`).join(''):empty('No payments yet'))}
 ${card('Recent hours',es.length?es.map(timeRow).join(''):empty('No hours yet'))}</div>`;
@@ -162,13 +163,14 @@ C.gsearch=el=>{const q=el.value.toLowerCase();$$('#gl .gl').forEach(r=>r.hidden=
 PAGES.settings=()=>{
   const s=DB.set, inp=(k,l,ph,ty)=>`<label class="fl"><span>${t(l)}</span><input data-c="set" data-k="${k}" ${ty==='n'?'inputmode="decimal"':''} value="${esc(s[k]??'')}" placeholder="${esc(ph||'')}"></label>`;
   return `<div class="page"><div class="ph"><a class="back" href="#/more">←</a><h1>${t('Settings')}</h1></div>
+${card('Appearance',`<div class="swatches">${THEMES.map(([k,l,c])=>`<button class="sw ${theme===k?'on':''}" data-a="setTheme" data-k="${k}"><i><b style="background:${c[0]}"></b><b style="background:${c[1]}"></b><b style="background:${c[2]}"></b></i>${t(l)}</button>`).join('')}</div>`)}
 ${card('Your company (appears on documents)',`<label class="fl"><span>${t('Form')}</span><select data-c="set" data-k="form"><option value="ip" ${s.form==='ip'?'selected':''}>ИП</option><option value="ooo" ${s.form==='ooo'?'selected':''}>ООО</option><option value="self" ${s.form==='self'?'selected':''}>${t('Self-employed')}</option></select></label>
 ${inp('company','Full name as on documents','ИП Иванов Иван Иванович')}${inp('director','Signer (full name)','Иванов И. И.')}${inp('city','City for documents','г. Сочи')}${inp('inn','ИНН')}${inp('ogrn','ОГРНИП / ОГРН')}${inp('addr','Address')}${inp('phone','Phone')}${inp('email','Email')}`)}
 ${card('Bank details (for invoices)',`${inp('bank','Bank name')}${inp('bik','БИК')}${inp('rs','Settlement account (р/с)')}${inp('ks','Correspondent account (к/с)')}`)}
 ${card('Defaults',`${inp('taxRate','Tax rate on income, %  (reserve estimate)','6','n')}${inp('warranty','Warranty, months','12','n')}${inp('penalty','Penalty, % per day','0.1','n')}${inp('nextInv','Next invoice №','1','n')}`)}
 ${card('Language',`<p>${langPill()}</p><p class="mut">${t('Documents always print in Russian; the app interface switches.')}</p>`)}
 ${card('Backup & sync between phone and PC',`<p class="mut">${t('Your data lives on this device, encrypted. To use the app on another device: export here, import there. Importing merges — newer records win, nothing is overwritten blindly.')}</p><div class="quick wrap">${btn('exportData','⬇ '+t('Export backup'),'data-p="1"','pri')}${btn('exportData','⬇ '+t('Without photos'),'data-p=""')}${btn('importData','⬆ '+t('Import / merge'))}</div>`)}
-${card('Account',`<p>${t('Signed in as')} <b>${esc(acct.login)}</b></p><div class="quick wrap">${btn('chPw','🔑 '+t('Change password'))}${btn('logout','⎋ '+t('Sign out'),'','pri')}</div><div class="quick wrap">${btn('sample',t('Load sample data'))}${btn('eraseData',t('Erase all business data'),'','danger')}${btn('delAcct',t('Delete account'),'','danger')}</div>`)}
+${card('Account',`<p>${t('Signed in as')} <b>${esc(acct.login)}</b></p><div class="quick wrap">${btn('chPw','🔑 '+t('Change password'))}${btn('logout','⎋ '+t('Sign out'),'','pri')}</div><div class="quick wrap">${btn('sample',t('Load sample data'))}${sampleCount()?btn('removeSample',t('Remove sample data')):''}${btn('eraseData',t('Erase all business data'),'','danger')}${btn('delAcct',t('Delete account'),'','danger')}</div>`)}
 <p class="mut c">Foreman v1.1</p></div>`;
 };
 C.set=(el,d)=>{const k=d.k;let v=el.value.trim();if(['taxRate','warranty','penalty','nextInv'].includes(k))v=num(v);DB.set[k]=v;DB.set.u=Date.now();save();toast(t('Saved'))};
@@ -176,8 +178,22 @@ A.exportData=async d=>{await exportAll(!!d.p);toast(t('Backup downloaded'))};
 A.importData=()=>{const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=async()=>{try{const n=await importAll(await i.files[0].text());toast(n+' '+t('records merged'));render(true)}catch(e){toast(t('This file is not a Foreman backup'))}};i.click()};
 A.logout=()=>signOut();
 A.chPw=()=>openForm({title:'Change password',fields:[{k:'o',l:'Current password',t:'pass'},{k:'n',l:'New password',t:'pass'},{k:'n2',l:'Repeat new password',t:'pass'}],onSave:v=>{if(v.n!==v.n2){toast(t('Passwords do not match.'));return false}changePassword(v.o,v.n).then(()=>{closeModal();toast(t('Password changed'))}).catch(e=>toast(t(e.message==='badpw'?'Wrong password.':'Password must be at least 6 characters, login required.')));return false}});
-A.eraseData=()=>askConfirm(t('Erase ALL jobs, clients, crew and money data in this account? This cannot be undone.'),()=>{const s=DB.set;DB=emptyDB(acct.name);DB.set=s;seedPrice();save();photoKeys().then(k=>k.forEach(x=>idbReq('readwrite',st=>st.delete(x))));go('home')});
+A.eraseData=()=>askConfirm(t('Erase ALL jobs, clients, crew and money data in this account? This cannot be undone.'),()=>{const s=DB.set;if(s.smp){if(s.smp.co)Object.assign(s,s.smp.prevCo);delete s.smp}s.nextInv=1;s.u=Date.now();DB=emptyDB(acct.name);DB.set=s;seedPrice();save();photoKeys().then(k=>k.forEach(x=>idbReq('readwrite',st=>st.delete(x))));go('home')});
 A.delAcct=()=>askConfirm(t('Delete this account and ALL its data from this device?'),()=>deleteAccount());
+const sampleCount=()=>COLS.reduce((n,c)=>n+DB[c].filter(x=>x.smp).length,0);
+A.removeSample=()=>askConfirm(t('Remove all sample data? Anything you added yourself stays.'),()=>{
+  const gone=new Set();COLS.forEach(c=>DB[c].filter(x=>x.smp).forEach(x=>gone.add(x.id)));
+  const objs=new Set(DB.objects.filter(o=>gone.has(o.id)).map(o=>o.id)), wrk=new Set(DB.workers.filter(w=>gone.has(w.id)).map(w=>w.id)), cls=new Set(DB.clients.filter(c=>gone.has(c.id)).map(c=>c.id));
+  ['works','acts','invoices','time','pays','expenses','incomes','safety','tasks','photos'].forEach(c=>DB[c].slice().forEach(x=>{
+    if(gone.has(x.id)||(x.oid&&objs.has(x.oid))||(['time','pays'].includes(c)&&wrk.has(x.wid))){ if(c==='photos')delPhoto(x.id); del(c,x.id) } }));
+  DB.safety.forEach(s=>{if(s.wids)s.wids=s.wids.filter(w=>!wrk.has(w))});
+  DB.inventory.forEach(i=>{if(i.oid&&objs.has(i.oid))i.oid='';if(i.wid&&wrk.has(i.wid)){i.wid='';i.idate=''}});
+  DB.workers.forEach(w=>{if(w.oids)w.oids=w.oids.filter(o=>!objs.has(o));if(w.terms)w.terms=w.terms.filter(x=>!objs.has(x.oid))});
+  DB.objects.forEach(o=>{if(o.cid&&cls.has(o.cid))o.cid=''});
+  ['workers','objects','clients','inventory'].forEach(c=>DB[c].slice().forEach(x=>{if(gone.has(x.id))del(c,x.id)}));
+  const sm=DB.set.smp; if(sm){ if(sm.co) Object.assign(DB.set,sm.prevCo); DB.set.nextInv=sm.inv; delete DB.set.smp; DB.set.u=Date.now() }
+  save(); toast(t('Sample data removed')); go('home');
+});
 A.sample=()=>{loadSample();toast(t('Sample data loaded'));if(location.hash==='#/home')render();else go('home')};
 
 /* ================= photos ================= */
@@ -189,8 +205,8 @@ A.viewPhoto=async d=>{const p=by('photos',d.id);const u=await getPhoto(d.id);MOD
 const PRICE0=[['Демонтаж обоев','м²',80],['Демонтаж плитки','м²',450],['Штукатурка стен по маякам','м²',700],['Шпаклёвка стен под покраску (2 слоя)','м²',450],['Грунтовка стен','м²',70],['Покраска стен (2 слоя)','м²',280],['Покраска потолка (2 слоя)','м²',320],['Оклейка стен обоями','м²',350],['Стяжка пола','м²',600],['Наливной пол','м²',350],['Укладка плитки','м²',1500],['Укладка ламината','м²',450],['Укладка линолеума','м²',300],['Монтаж потолка из ГКЛ','м²',1300],['Монтаж перегородки из ГКЛ','м²',1200],['Установка плинтуса','м.п.',200],['Установка межкомнатной двери','шт',3500],['Отделка откосов','м.п.',600],['Монтаж розетки / выключателя','шт',350],['Монтаж светильника','шт',400],['Прокладка кабеля','м.п.',120],['Монтаж смесителя','шт',1200],['Монтаж унитаза','шт',2500],['Уборка после ремонта','м²',150],['Вывоз мусора','рейс',4000]];
 function seedPrice(){if(DB.set.priceSeeded)return;PRICE0.forEach(([name,unit,price])=>DB.price.push({id:uid(),name,unit,price,cost:0,u:Date.now()}));DB.set.priceSeeded=1;save()}
 function loadSample(){
-  const d=n=>addDays(today(),n), id=()=>uid(), P=(col,o)=>{o.id=o.id||id();return put(col,o)};
-  const s=DB.set; if(!s.company){Object.assign(s,{form:'ip',company:'ИП Ромич Никита (образец)',director:'Ромич Н.',city:'г. Сочи',inn:'230000000000',phone:'+7 900 000-00-00',bank:'АО «Банк» (образец)',bik:'044525000',rs:'40802810000000000000',ks:'30101810000000000000',u:Date.now()})}
+  const d=n=>addDays(today(),n), id=()=>uid(), P=(col,o)=>{o.id=o.id||id();o.smp=1;return put(col,o)};
+  const s=DB.set, CK=['form','company','director','city','inn','phone','bank','bik','rs','ks'], prevCo={};CK.forEach(k=>prevCo[k]=s[k]);const prevInv=s.nextInv||1,setCo=!s.company; if(!s.company){Object.assign(s,{form:'ip',company:'ИП Ромич Никита (образец)',director:'Ромич Н.',city:'г. Сочи',inn:'230000000000',phone:'+7 900 000-00-00',bank:'АО «Банк» (образец)',bik:'044525000',rs:'40802810000000000000',ks:'30101810000000000000',u:Date.now()})}
   const c1=P('clients',{name:'Иванова Мария Петровна',type:'person',phone:'+7 900 111-22-33',address:'г. Сочи, Курортный пр., 50, кв. 12',status:'signed',source:'ref'});
   const c2=P('clients',{name:'ООО «Бриз»',type:'company',rep:'Сидоров А. В.',inn:'2320123456',phone:'+7 918 222-33-44',address:'г. Сочи, ул. Горького, 8',status:'quote',source:'avito',next:d(-1)});
   P('clients',{name:'Олег Петров',type:'person',phone:'+7 988 555-66-77',status:'lead',source:'social',next:d(2)});
@@ -208,7 +224,7 @@ function loadSample(){
   P('expenses',{date:d(-28),amount:18400,cat:'materials',oid:o1.id,supplier:'Леруа Мерлен',desc:'Штукатурка, грунтовка'});P('expenses',{date:d(-15),amount:9600,cat:'materials',oid:o1.id,supplier:'Строймаркет',desc:'Шпаклёвка'});P('expenses',{date:d(-9),amount:3200,cat:'transport',oid:o1.id,desc:'Доставка материалов'});P('expenses',{date:d(-6),amount:2400,cat:'fuel',oid:'',desc:'Бензин'});P('expenses',{date:d(-4),amount:4500,cat:'tools',oid:'',supplier:'Инструмент',desc:'Валики, кисти'});P('expenses',{date:d(-3),amount:1500,cat:'ads',oid:'',desc:'Объявление на Авито'});
   P('incomes',{date:d(-33),amount:30000,oid:o1.id,note:'Предоплата 30%'});
   const k1=P('invoices',{oid:o1.id,no:'1',date:d(-33),amount:30000,title:'Предоплата по договору № 12/2026',paid:true,paidDate:d(-33)});
-  P('invoices',{oid:o1.id,no:'2',date:d(-11),amount:46000,title:'Оплата работ по акту № 1',paid:false});DB.set.nextInv=3;
+  P('invoices',{oid:o1.id,no:'2',date:d(-11),amount:46000,title:'Оплата работ по акту № 1',paid:false});DB.set.nextInv=3;DB.set.smp={co:setCo,prevCo,inv:prevInv};
   P('safety',{date:d(-40),oid:o1.id,type:'primary',topic:'Работа с электроинструментом, СИЗ',instructor:s.director,wids:[ws[0].id,ws[1].id]});
   P('safety',{date:d(-20),oid:o1.id,type:'primary',topic:'Работы на лестницах и подмостях',instructor:s.director,wids:[ws[2].id]});
   P('tasks',{text:'Позвонить Сидорову по КП',due:d(-1),oid:o2.id,done:false});P('tasks',{text:'Купить плиточный клей',due:d(1),oid:o1.id,done:false});P('tasks',{text:'Подписать акт №1',due:d(3),oid:o1.id,done:false});

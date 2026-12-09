@@ -98,6 +98,7 @@ ${reg?`<label class="fl"><span>${t('Repeat password')}</span><input type="passwo
 }
 A.authMode=(d)=>showAuth(d.m);
 const langPill=()=>`<div class="lang"><button class="${lang==='ru'?'on':''}" data-a="lang" data-l="ru">RU</button><button class="${lang==='en'?'on':''}" data-a="lang" data-l="en">EN</button></div>`;
+A.setTheme=d=>{setTheme(d.k);render(true)};
 A.lang=d=>{setLang(d.l);if(DB){buildShell();render(true)}else showAuth($('#af')&&!$('#af').name?'login':'register')};
 
 /* ---------- shell / router ---------- */
@@ -127,7 +128,7 @@ A.go=d=>go(d.p);
 A.docClose=()=>{$('#docview').innerHTML='';document.body.classList.remove('viewing')};
 A.docPrint=()=>{const s=$('#sheet');if(s)s.contentEditable='false';window.print()};
 A.docEdit=(d,el)=>{const s=$('#sheet');const on=s.contentEditable!=='true';s.contentEditable=on;s.classList.toggle('editing',on);el.classList.toggle('pri',on);if(on)s.focus()};
-A.doc=d=>openDoc(d.k,{oid:d.oid,aid:d.aid,iid:d.iid,pid:d.pid,month:d.month,from:d.from,to:d.to});
+A.doc=d=>openDoc(d.k,{wid:d.wid,mode:d.mode,ids:d.ids,oid:d.oid,aid:d.aid,iid:d.iid,pid:d.pid,month:d.month,from:d.from,to:d.to});
 
 /* ================= HOME ================= */
 PAGES.home=()=>{
@@ -142,6 +143,7 @@ PAGES.home=()=>{
   DB.workers.filter(w=>w.active!==false).forEach(w=>{const lb=lastBriefing(w.id);if(!lb||lb<addDays(td,-180))al.push(['warn',`${t('Safety briefing due')}: ${w.name}`,'safety']);if(w.med&&w.med<=addDays(td,30))al.push([w.med<td?'bad':'warn',`${t('Medical check expires')}: ${w.name} (${fd(w.med)})`,'worker/'+w.id]);});
   const act=DB.objects.filter(o=>o.status==='active');
   return `<div class="page"><h1>${t('Overview')}</h1>
+${sampleCount()?`<p class="mut">🧪 ${t('You are looking at sample data.')} ${btn('removeSample',t('Remove sample data'),'','sm')}</p>`:''}
 <div class="quick">${btn('qHours','⏱ '+t('Log hours'))}${btn('qExp','− '+t('Expense'))}${btn('qInc','+ '+t('Income'))}${btn('qTask','✓ '+t('Task'))}</div>
 <div class="tiles"><div class="tile"><small>${t('Received this month')}</small><b class="pos">${fm(inc)}</b></div><div class="tile"><small>${t('Spent this month')}</small><b>${fm(exp)}</b></div><div class="tile"><small>${t('Wages paid')}</small><b>${fm(wages)}</b></div><div class="tile ${net<0?'neg':''}"><small>${t('Net cash')}</small><b>${fm(net)}</b></div></div>
 <div class="tiles t3"><div class="tile"><small>${t('Clients owe you')}</small><b>${fm(recv)}</b></div><div class="tile"><small>${t('You owe the crew')}</small><b>${fm(owe)}</b></div><div class="tile"><small>${t('Tax reserve (month)')}</small><b>${fm(tax)}</b></div></div>
