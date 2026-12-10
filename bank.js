@@ -137,7 +137,7 @@ function bankReview(txs){
       if(sel.some(r=>['advance','salary'].includes($('.bk-type',r).value)&&!$('.bk-w',r).value)){toast(t('Choose a worker for every wage payment'));return false}
       let n=0,paidInv=0;
       sel.forEach(r=>{const tx=fresh[+r.dataset.i],ty=$('.bk-type',r).value,oid=$('.bk-j',r).value,bk=bkey(tx),note=tx.purpose.slice(0,120);
-        if(ty==='advance'||ty==='salary') put('pays',{id:uid(),wid:$('.bk-w',r).value,kind:ty,amount:tx.amount,date:tx.date,oid,note,bk});
+        if(ty==='advance'||ty==='salary') put('pays',{id:uid(),wid:$('.bk-w',r).value,kind:ty,amount:tx.amount,bank:tx.amount,cash:0,nc:1,date:tx.date,oid,note,bk});
         else if(ty==='exp') put('expenses',{id:uid(),date:tx.date,amount:tx.amount,cat:$('.bk-c',r).value,oid,supplier:tx.cp,desc:note,bk});
         else if(ty==='inc'){const g=tx._g,inv=g.iid?by('invoices',g.iid):null; put('incomes',{id:uid(),oid:inv?inv.oid:oid,date:tx.date,amount:tx.amount,note:inv?`${t('Invoice')} №${inv.no}`:(tx.cp+' '+note).slice(0,120),bk,iid:inv?inv.id:''}); if(inv&&!inv.paid){put('invoices',Object.assign({},inv,{paid:true,paidDate:tx.date}));paidInv++}}
         n++});

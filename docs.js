@@ -184,12 +184,12 @@ function docPayroll(from,to,oid){
 }
 function docReceipt(pid){
   const p=by('pays',pid),w=by('workers',p.wid),o=p.oid&&by('objects',p.oid),c=co();
-  const what={advance:'аванса за выполняемые работы',salary:'оплаты за выполненные работы',bonus:'премии'}[p.kind]||'оплаты';
+  const what={advance:'аванса за выполняемые работы',salary:'оплаты за выполненные работы',bonus:'премии'}[p.kind]||'оплаты', rc=(p.cash>0)?p.cash:p.amount, how=p.cash>0?' наличными':(p.bank>0?' (перечислено на банковский счёт, платёжный документ прилагается)':'');
   return {title:'Расписка',orient:'portrait',html:`<h2 class="c">РАСПИСКА</h2>
 <table class="kv2"><tr><td>${esc(c.city||'г. ________')}</td><td class="r">${longDate(p.date)}</td></tr></table>
-<p>Я, <b>${esc(w.name)}</b>${w.role?' ('+esc(w.role)+')':''}, получил(а) от <b>${esc(c.name)}</b> денежные средства в сумме <b>${f2(p.amount)} руб.</b> (${rubWords(p.amount)}) в счёт ${what}${o?' на объекте «'+esc(o.name)+'»':''}.</p>
+<p>Я, <b>${esc(w.name)}</b>${w.role?' ('+esc(w.role)+')':''}, получил(а) от <b>${esc(c.name)}</b> денежные средства${how} в сумме <b>${f2(rc)} руб.</b> (${rubWords(rc)}) в счёт ${what}${o?' на объекте «'+esc(o.name)+'»':''}.</p>
 <p>${p.note?esc(p.note)+'. ':''}Претензий по расчётам за указанный период не имею.</p>
-<p><br>Подпись ___________________ / ${esc(w.name)} /</p><p><br>Выдал: ___________________ / ${esc(c.dir)} /</p>`};
+<p><br>Подпись ${window.RCPT_SIG?`<img src="${window.RCPT_SIG}" alt="" style="height:16mm;vertical-align:middle;background:#fff">`+(p.cashConf&&p.cashConf.ts?' <small>(подписано в приложении '+new Date(p.cashConf.ts).toLocaleString('ru-RU')+')</small>':''):'___________________'} / ${esc(w.name)} /</p><p><br>Выдал: ___________________ / ${esc(c.dir)} /</p>`};
 }
 function docSafety(oid){
   const o=oid?by('objects',oid):null, TY={intro:'Вводный',primary:'Первичный на рабочем месте',repeat:'Повторный',unplanned:'Внеплановый',target:'Целевой'};

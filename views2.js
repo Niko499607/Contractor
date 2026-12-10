@@ -44,8 +44,8 @@ PAGES.people=()=>{
     body=`<div class="filter"><input type="month" value="${mm}" data-c="monthF" data-k="m"></div><div class="tiles t3"><div class="tile"><small>${t('Entries')}</small><b>${es.length}</b></div><div class="tile"><small>${t('Labour cost')}</small><b>${fm(sum(es,timeCost))}</b></div><div class="tile"><small>${t('People')}</small><b>${new Set(es.map(e=>e.wid)).size}</b></div></div>${es.length?es.map(timeRow).join(''):empty('No hours logged this month')}`;
   }
   if(tab==='pays'){
-    const ps=DB.pays.slice().sort((a,b)=>b.date.localeCompare(a.date));
-    body=ps.length?ps.map(p=>`<div class="row" data-a="editCash" data-col="pays" data-id="${p.id}"><div class="rl"><b>${esc(wName(p.wid))} · ${PAYK().find(x=>x[0]===p.kind)[1].split(' (')[0]}</b><small>${fd(p.date)}${p.oid?' · '+esc(oName(p.oid)):''}${p.note?' · '+esc(p.note):''}</small></div><div class="rr"><b>${fm(p.amount)}</b>${p.kind!=='fine'?`<span class="mini">${btn('doc','🧾',`data-k="receipt" data-pid="${p.id}"`,'sm')}</span>`:''}</div></div>`).join(''):empty('No payments yet');
+    const ps=DB.pays.filter(p=>R.q.c!=='unconf'||needsConf(p)).sort((a,b)=>b.date.localeCompare(a.date));
+    body=ps.length?ps.map(p=>`<div class="row" data-a="editCash" data-col="pays" data-id="${p.id}"><div class="rl"><b>${esc(wName(p.wid))} · ${PAYK().find(x=>x[0]===p.kind)[1].split(' (')[0]}</b><small>${fd(p.date)}${p.oid?' · '+esc(oName(p.oid)):''}${p.note?' · '+esc(p.note):''}${payBadge(p)}</small></div><div class="rr"><b>${fm(p.amount)}</b>${p.kind!=='fine'?`<span class="mini">${btn('doc','🧾',`data-k="receipt" data-pid="${p.id}"`,'sm')}</span>`:''}</div></div>`).join(''):empty('No payments yet');
   }
   return `<div class="page"><div class="ph"><h1>${t('Crew')}</h1></div><div class="quick wrap">${btn('qHours','⏱ '+t('Log hours'),'','pri')}${btn('newWorker','+ '+t('Worker'))}${btn('payWorker','₽ '+t('Payment'))}</div>
 <div class="tabs">${[['crew','People'],['time','Hours'],['pays','Payments']].map(([k,l])=>`<a class="${tab===k?'on':''}" href="#/people?t=${k}">${t(l)}</a>`).join('')}</div>${body}</div>`;
@@ -64,10 +64,11 @@ PAGES.worker=()=>{
 ${workerPlan(w)}
 ${personalCard(w)}
 ${wDocsCard(w)}
+${wAppCard(w)}${wLeaveCard(w)}
 ${termsCard(w)}
 ${kitCard(w)}
 ${card('Safety & papers',kvs([['Employment',empChip(w)+(w.empDoc?' '+esc(w.empDoc):'')+(w.empDate?' · '+fd(w.empDate):'')],['Last safety briefing',lb?fd(lb):`<span class="neg">${t('never')}</span>`],['Medical check until',w.med?fd(w.med):''],['Started',w.hired?fd(w.hired):''],['Notes',esc(w.note||'')]]),btn('qBrief','🦺 '+t('Briefing'),'','sm'))}
-${card('Payments',ps.length?ps.map(p=>`<div class="row" data-a="editCash" data-col="pays" data-id="${p.id}"><div class="rl"><b>${PAYK().find(x=>x[0]===p.kind)[1].split(' (')[0]}</b><small>${fd(p.date)}${p.oid?' · '+esc(oName(p.oid)):''}${p.note?' · '+esc(p.note):''}</small></div><div class="rr"><b>${fm(p.amount)}</b>${p.kind!=='fine'?`<span class="mini">${btn('doc','🧾',`data-k="receipt" data-pid="${p.id}"`,'sm')}</span>`:''}</div></div>`).join(''):empty('No payments yet'))}
+${card('Payments',ps.length?ps.map(p=>`<div class="row" data-a="editCash" data-col="pays" data-id="${p.id}"><div class="rl"><b>${PAYK().find(x=>x[0]===p.kind)[1].split(' (')[0]}</b><small>${fd(p.date)}${p.oid?' · '+esc(oName(p.oid)):''}${p.note?' · '+esc(p.note):''}${payBadge(p)}</small></div><div class="rr"><b>${fm(p.amount)}</b>${p.kind!=='fine'?`<span class="mini">${btn('doc','🧾',`data-k="receipt" data-pid="${p.id}"`,'sm')}</span>`:''}</div></div>`).join(''):empty('No payments yet'))}
 ${card('Recent hours',es.length?es.map(timeRow).join(''):empty('No hours yet'))}</div>`;
 };
 
@@ -172,7 +173,7 @@ ${card('Defaults',`${inp('taxRate','Tax rate on income, %  (reserve estimate)','
 ${card('Language',`<p>${langPill()}</p><p class="mut">${t('Documents always print in Russian; the app interface switches.')}</p>`)}
 ${backupCard()}
 ${card('Account',`<p>${t('Signed in as')} <b>${esc(acct.login)}</b></p><div class="quick wrap">${btn('chPw','🔑 '+t('Change password'))}${btn('logout','⎋ '+t('Sign out'),'','pri')}</div><div class="quick wrap">${btn('sample',t('Load sample data'))}${sampleCount()?btn('removeSample',t('Remove sample data')):''}${btn('eraseData',t('Erase all business data'),'','danger')}${btn('delAcct',t('Delete account'),'','danger')}</div>`)}
-<p class="mut c">Foreman v2.0</p></div>`;
+<p class="mut c">Foreman v2.1</p></div>`;
 };
 C.set=(el,d)=>{const k=d.k;let v=el.value.trim();if(['taxRate','warranty','penalty','nextInv'].includes(k))v=num(v);DB.set[k]=v;DB.set.u=Date.now();save();toast(t('Saved'))};
 A.exportData=async d=>{await exportAll(!!d.p);toast(t('Backup downloaded'))};
@@ -200,7 +201,7 @@ A.sample=()=>{loadSample();toast(t('Sample data loaded'));if(location.hash==='#/
 /* ================= photos ================= */
 A.addPhoto=d=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.multiple=true;i.onchange=async()=>{let n=0;for(const f of i.files){try{const url=await shrinkImage(f);const id=uid();await putPhoto(id,url);put('photos',{id,oid:d.oid,date:today(),note:''});n++}catch(e){console.error(e)}}toast(n+' '+t('photos added'));render(true)};i.click()};
 A.loadPh=async(d,el)=>{try{const u=await getPhoto(d.id);if(u)el.src=u}catch(e){}};
-A.viewPhoto=async d=>{const p=by('photos',d.id);const u=await getPhoto(d.id);MODAL={};$('#modal').innerHTML=`<div class="mbk" data-a="mclose"></div><div class="msheet photo"><img src="${u||''}" alt=""><label class="fl"><span>${t('Note')}</span><input id="pn" value="${esc(p.note||'')}"></label><div class="mbtn"><button class="btn danger" id="pdel">${t('Delete')}</button><span class="sp"></span><button class="btn" data-a="mclose">${t('Close')}</button><button class="btn pri" id="psave">${t('Save')}</button></div></div>`;document.body.classList.add('modal');$('#psave').onclick=()=>{p.note=$('#pn').value;put('photos',p);closeModal();render(true)};$('#pdel').onclick=()=>{delPhoto(p.id);del('photos',p.id);closeModal();render(true)}};
+A.viewPhoto=async d=>{const p=by('photos',d.id);const u=await getPhoto(d.id);if(p&&p.mime==='application/pdf'){openPdf(u,p.name);return}MODAL={};$('#modal').innerHTML=`<div class="mbk" data-a="mclose"></div><div class="msheet photo"><img src="${u||''}" alt=""><label class="fl"><span>${t('Note')}</span><input id="pn" value="${esc(p.note||'')}"></label><div class="mbtn"><button class="btn danger" id="pdel">${t('Delete')}</button><span class="sp"></span><button class="btn" data-a="mclose">${t('Close')}</button><button class="btn pri" id="psave">${t('Save')}</button></div></div>`;document.body.classList.add('modal');$('#psave').onclick=()=>{p.note=$('#pn').value;put('photos',p);closeModal();render(true)};$('#pdel').onclick=()=>{delPhoto(p.id);del('photos',p.id);closeModal();render(true)}};
 
 /* ================= price seed & sample ================= */
 const PRICE0=[['Демонтаж обоев','м²',80],['Демонтаж плитки','м²',450],['Штукатурка стен по маякам','м²',700],['Шпаклёвка стен под покраску (2 слоя)','м²',450],['Грунтовка стен','м²',70],['Покраска стен (2 слоя)','м²',280],['Покраска потолка (2 слоя)','м²',320],['Оклейка стен обоями','м²',350],['Стяжка пола','м²',600],['Наливной пол','м²',350],['Укладка плитки','м²',1500],['Укладка ламината','м²',450],['Укладка линолеума','м²',300],['Монтаж потолка из ГКЛ','м²',1300],['Монтаж перегородки из ГКЛ','м²',1200],['Установка плинтуса','м.п.',200],['Установка межкомнатной двери','шт',3500],['Отделка откосов','м.п.',600],['Монтаж розетки / выключателя','шт',350],['Монтаж светильника','шт',400],['Прокладка кабеля','м.п.',120],['Монтаж смесителя','шт',1200],['Монтаж унитаза','шт',2500],['Уборка после ремонта','м²',150],['Вывоз мусора','рейс',4000]];

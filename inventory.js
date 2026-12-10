@@ -46,16 +46,17 @@ PAGES.inventory=()=>{
 ${body||empty('Nothing here yet. Add the tools, machines and tech you own.',btn('newItem',t('Add item'),'data-k="dur"','pri'))}</div>`;
 };
 C.invSearch=el=>{location.hash='#/inventory?'+new URLSearchParams(Object.assign({},R.q,{s:el.value}))};
-let PREPHOTO=null;
+let PREPHOTO=null,PREMIME='image/jpeg';
 function formItem(id,kind,pre){
   const it=id?by('inventory',id):Object.assign({kind:kind||'dur',cat:'tool',qty:1,st:'ok',date:today(),rec:true},pre||{}); if(!id) PREPHOTO=(pre&&pre._photo)||null; delete it._photo;
   if(isCons(it)){
     openForm({title:id?'Edit consumable':'Add consumable',data:Object.assign({},it,id?{rec:!!it.eid}:{}),fields:[{k:'name',l:'Item name',t:'text',req:1,ph:'Диски отрезные 125 мм'},{k:'qty',l:'Quantity',t:'num',half:1},{k:'unit',l:'Unit',t:'text',half:1,ph:'шт, кг, уп.'},{k:'price',l:'Price paid (total), ₽',t:'num',half:1,req:1},{k:'date',l:'Purchase date',t:'date',half:1},{k:'oid',l:'Used on job',t:'sel',o:()=>objOpts('General / overhead')},{k:'shop',l:'Shop / seller',t:'text'},{k:'rec',l:'Record the purchase in Expenses',t:'chk'}],
+      extra:`${rcptExtra(id,it)}${!id&&PREPHOTO?`<small>🧾 ${t('Receipt attached')}</small>`:''}`,
       onDelete:id?()=>delItem(it):null,
       onSave:v=>saveItem(it,v)});return;
   }
   openForm({title:id?'Edit item':'Add item',data:Object.assign({},it,id?{rec:!!it.eid}:{}),fields:[{k:'name',l:'Item name',t:'text',req:1,ph:'Перфоратор Makita HR2470'},{k:'cat',l:'Category',t:'sel',o:()=>INV_CATS.map(([a,b])=>[a,t(b)]),half:1},{k:'qty',l:'Quantity',t:'num',half:1},{k:'price',l:'Price paid (total), ₽',t:'num',half:1},{k:'date',l:'Purchase date',t:'date',half:1},{k:'shop',l:'Shop / seller',t:'text',half:1},{k:'sn',l:'Serial / inventory №',t:'text',half:1},{k:'st',l:'Condition',t:'sel',o:()=>INV_ST.map(([a,b])=>[a,t(b)]),half:1},{k:'oid',l:'On a job',t:'sel',o:()=>objOpts('Warehouse / not on a job'),half:1},{k:'wid',l:'Responsible worker',t:'sel',o:()=>[['',t('— nobody —')],...wrkOpts()],half:1},{k:'note',l:'Notes',t:'area'},{k:'rec',l:'Record the purchase in Expenses',t:'chk',hint:'Leave off for things you already owned'}],
-    extra:`${id&&it.pid?`<p>${btn('viewPhoto','🧾 '+t('View receipt'),`data-id="${it.pid}"`,'sm')}</p>`:''}${!id&&PREPHOTO?`<small>🧾 ${t('Receipt attached')}</small> `:''}${id&&it.eid?`<small>${t('Deleting this item also removes its purchase from Expenses.')}</small>`:''}`,
+    extra:`${rcptExtra(id,it)}${!id&&PREPHOTO?`<small>🧾 ${t('Receipt attached')}</small> `:''}${id&&it.eid?`<small>${t('Deleting this item also removes its purchase from Expenses.')}</small>`:''}`,
     onDelete:id?()=>delItem(it):null,
     onSave:v=>saveItem(it,v)});
 }
@@ -71,7 +72,7 @@ function saveItem(it,v){
     if(rec&&item.price>0){ const ex={id:item.eid||uid(),date:item.date||today(),amount:item.price,cat,oid:'',supplier:item.shop||'',desc:`${t('Inventory purchase')}: ${item.name}${item.qty>1?' × '+item.qty:''}`,inv:item.id}; put('expenses',Object.assign(item.eid?by('expenses',item.eid)||{}:{},ex)); item.eid=ex.id }
     else if(item.eid){del('expenses',item.eid);item.eid=''}
   }
-  if(!it.id&&PREPHOTO){const pid=uid();putPhoto(pid,PREPHOTO);put('photos',{id:pid,oid:'',date:item.date||today(),note:'Чек: '+item.name});item.pid=pid;PREPHOTO=null}
+  if(!it.id&&PREPHOTO){const pid=uid();putPhoto(pid,PREPHOTO);put('photos',{id:pid,oid:'',date:item.date||today(),note:'Чек: '+item.name,mime:PREMIME,name:'receipt'});item.pid=pid;PREPHOTO=null;PREMIME='image/jpeg'}
   put('inventory',item);
 }
 A.newItem=d=>formItem(null,d&&d.k); A.editItem=d=>formItem(d.id);
