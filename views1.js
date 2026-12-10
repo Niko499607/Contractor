@@ -23,9 +23,9 @@ const card=(title,body,right)=>`<section class="card">${title?`<div class="ch"><
 const btn=(a,label,data='',cls='')=>`<button class="btn ${cls}" data-a="${a}" ${data}>${label}</button>`;
 const oName=id=>{const o=by('objects',id);return o?o.name:t('General / overhead')};
 const wName=id=>{const w=by('workers',id);return w?w.name:'?'};
-const objOpts=(none)=>[...(none?[['',t(none)]]:[]),...DB.objects.map(o=>[o.id,o.name])];
+const objOpts=(none)=>[...(none?[['',t(none)]]:[]),...DB.objects.filter(o=>!o.archived).map(o=>[o.id,o.name]),...DB.objects.filter(o=>o.archived).map(o=>[o.id,'🗄 '+o.name])];
 const cliOpts=()=>[['',t('— none —')],...DB.clients.map(c=>[c.id,c.name])];
-const wrkOpts=(onlyActive)=>DB.workers.filter(w=>!onlyActive||w.active!==false).map(w=>[w.id,w.name]);
+const wrkOpts=(onlyActive)=>DB.workers.filter(w=>!onlyActive||isAct(w)).map(w=>[w.id,w.name+(w.archived?' 🗄':'')]);
 const kvs=rows=>`<dl class="kv">${rows.filter(r=>r[1]!==''&&r[1]!=null).map(([a,b])=>`<dt>${t(a)}</dt><dd>${b}</dd>`).join('')}</dl>`;
 
 /* ---------- modal forms ---------- */
@@ -75,6 +75,7 @@ A.mdel=()=>{const o=MODAL;askConfirm(t('Delete this record?'),()=>o.onDelete())}
 
 /* ---------- auth ---------- */
 function showAuth(mode){
+  if(mode==='restore') return showRestore();
   const has=accts().length>0; mode=mode||(has?'login':'register');
   $('#app').hidden=true; const el=$('#auth'); el.hidden=false;
   const reg=mode==='register';
@@ -85,7 +86,7 @@ ${reg?`<label class="fl"><span>${t('Your name')}</span><input name="name" autoco
 <label class="fl"><span>${t('Password')}</span><input type="password" name="pw" autocomplete="${reg?'new-password':'current-password'}"></label>
 ${reg?`<label class="fl"><span>${t('Repeat password')}</span><input type="password" name="pw2" autocomplete="new-password"></label><p class="warn-note">${t('Your data is encrypted with this password on this device. There is no reset — if you forget it, the data cannot be recovered. Make backups (More → Settings).')}</p>`:''}
 <div class="err" id="aerr"></div><button class="btn pri big" type="submit">${reg?t('Create account'):t('Sign in')}</button></form>
-<p class="alt"><a href="#" data-a="authMode" data-m="${reg?'login':'register'}">${reg?(has?t('I already have an account'):''):t('Create another account')}</a></p></div>`;
+<p class="alt"><a href="#" data-a="authMode" data-m="${reg?'login':'register'}">${reg?(has?t('I already have an account'):''):t('Create another account')}</a></p><p class="alt"><a href="#" data-a="authMode" data-m="restore">⬆ ${t('Restore from a backup file')}</a></p></div>`;
   $('#af').onsubmit=async e=>{
     e.preventDefault(); const f=e.target,err=$('#aerr'); err.textContent='';
     if(!window.crypto||!crypto.subtle){err.textContent=t('Secure context required: open the app via https.');return}
@@ -140,7 +141,7 @@ PAGES.home=()=>{
   DB.clients.filter(c=>c.next&&c.next<=td&&c.status!=='signed'&&c.status!=='lost').forEach(c=>al.push(['warn',`${t('Contact client')}: ${c.name}`,'client/'+c.id]));
   DB.acts.filter(a=>a.status==='draft').forEach(a=>al.push(['mute',`${t('Draft act')} №${a.no} — ${oName(a.oid)}`,'act/'+a.id]));
   DB.objects.filter(o=>o.status==='active').forEach(o=>{const f=objFin(o.id);if(f.owed>0&&actsOf(o.id).some(a=>a.status!=='draft'))al.push(['warn',`${t('Client owes')} ${fm(f.owed)} — ${o.name}`,'object/'+o.id+'?t=money']);if(f.contract>0&&f.cost>f.contract)al.push(['bad',`${t('Costs exceed contract')}: ${o.name}`,'object/'+o.id]);});
-  DB.workers.filter(w=>w.active!==false).forEach(w=>{const lb=lastBriefing(w.id);if(!lb||lb<addDays(td,-180))al.push(['warn',`${t('Safety briefing due')}: ${w.name}`,'safety']);if(w.med&&w.med<=addDays(td,30))al.push([w.med<td?'bad':'warn',`${t('Medical check expires')}: ${w.name} (${fd(w.med)})`,'worker/'+w.id]);});
+  DB.workers.filter(isAct).forEach(w=>{const lb=lastBriefing(w.id);if(!lb||lb<addDays(td,-180))al.push(['warn',`${t('Safety briefing due')}: ${w.name}`,'safety']);if(w.med&&w.med<=addDays(td,30))al.push([w.med<td?'bad':'warn',`${t('Medical check expires')}: ${w.name} (${fd(w.med)})`,'worker/'+w.id]);});
   const act=DB.objects.filter(o=>o.status==='active');
   return `<div class="page"><h1>${t('Overview')}</h1>
 ${sampleCount()?`<p class="mut">🧪 ${t('You are looking at sample data.')} ${btn('removeSample',t('Remove sample data'),'','sm')}</p>`:''}
@@ -158,10 +159,10 @@ function objRow(o){
 
 /* ================= JOBS ================= */
 PAGES.objects=()=>{
-  const flt=R.q.f||'open'; const list=DB.objects.filter(o=>flt==='all'||(flt==='open'?(o.status==='active'||o.status==='quote'||o.status==='paused'):o.status===flt));
-  const fl=[['open','Open'],['active','In progress'],['quote','Quotation'],['done','Completed'],['all','All']];
+  const flt=R.q.f||'open'; const list=DB.objects.filter(o=>flt==='archive'?!!o.archived:(!o.archived&&(flt==='all'||(flt==='open'?(o.status==='active'||o.status==='quote'||o.status==='paused'):o.status===flt))));
+  const nArch=DB.objects.filter(o=>o.archived).length, fl=[['open','Open'],['active','In progress'],['quote','Quotation'],['done','Completed'],['all','All'],['archive','Archive']];
   return `<div class="page"><div class="ph"><h1>${t('Jobs')}</h1>${btn('newObj','+ '+t('New job'),'','pri')}</div>
-<div class="chips">${fl.map(([k,l])=>`<a class="chip ${flt===k?'on':''}" href="#/objects?f=${k}">${t(l)}</a>`).join('')}</div>
+<div class="chips">${fl.map(([k,l])=>`<a class="chip ${flt===k?'on':''}" href="#/objects?f=${k}">${t(l)}${k==='archive'&&nArch?' · '+nArch:''}</a>`).join('')}</div>
 ${list.length?list.sort((a,b)=>(b.u||0)-(a.u||0)).map(objRow).join(''):empty('No jobs here yet',btn('newObj',t('Add a job'),'','pri'))}</div>`;
 };
 function formObject(id,cid){
@@ -191,7 +192,7 @@ ${priceCard(o)}
 ${card('Quick actions',`<div class="quick wrap">${btn('qHours','⏱ '+t('Log hours'),`data-oid="${o.id}"`)}${btn('qExp','− '+t('Expense'),`data-oid="${o.id}"`)}${btn('qInc','+ '+t('Income'),`data-oid="${o.id}"`)}${btn('newAct','＋ '+t('New act (КС-2)'),`data-oid="${o.id}"`)}${btn('newInv','🧾 '+t('Invoice'),`data-oid="${o.id}"`)}${btn('qBrief','🦺 '+t('Safety briefing'),`data-oid="${o.id}"`)}</div>`)}
 ${card('Documents',`<div class="quick wrap">${btn('doc','📄 '+t('Contract'),`data-k="contract" data-oid="${o.id}"`)}${btn('doc','📋 '+t('Estimate'),`data-k="estimate" data-oid="${o.id}"`)}${btn('doc','✉ '+t('Quotation (КП)'),`data-k="kp" data-oid="${o.id}"`)}${btn('doc','🦺 '+t('Safety journal'),`data-k="safety" data-oid="${o.id}"`)}${btn('doc','🗓 '+t('Timesheet'),`data-k="timesheet" data-oid="${o.id}" data-month="${today().slice(0,7)}"`)}${btn('doc','💵 '+t('Payroll sheet'),`data-k="payroll" data-oid="${o.id}" data-from="${today().slice(0,7)}-01" data-to="${today()}"`)}</div><p>${btn('kpSet',t('Quotation settings'),`data-id="${o.id}"`,'sm')}</p>`)}
 ${jobCrewCard(o)}
-${card('Details',kvs([['Client',c?`<a href="#/client/${c.id}">${esc(c.name)}</a>`:''],['Phone',c&&c.phone?`<a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>`:''],['Address',esc(o.address||'')],['Status',chip(stLabel(OBJ_ST,o.status),stCls[o.status])],['Contract №',esc(o.cno||'')+(o.cdate?' · '+fd(o.cdate):'')],['Dates',(o.start?fd(o.start):'')+(o.end?' → '+fd(o.end):'')],['Started',o.started?fd(o.started):''],['Finished',o.finished?fd(o.finished):''],['Notes',esc(o.note||'')]]),btn('editObj',t('Edit'),`data-id="${o.id}"`,'sm'))}`;
+${card('Details',kvs([['Client',c?`<a href="#/client/${c.id}">${esc(c.name)}</a>`:''],['Phone',c&&c.phone?`<a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>`:''],['Address',esc(o.address||'')],['Status',chip(stLabel(OBJ_ST,o.status),stCls[o.status])+(o.archived?' '+chip('🗄 '+t('Archived'),'mute'):'')],['Contract №',esc(o.cno||'')+(o.cdate?' · '+fd(o.cdate):'')],['Dates',(o.start?fd(o.start):'')+(o.end?' → '+fd(o.end):'')],['Started',o.started?fd(o.started):''],['Finished',o.finished?fd(o.finished):''],['Notes',esc(o.note||'')]]),btn('editObj',t('Edit'),`data-id="${o.id}"`,'sm')+archBtn(o)+btn('doc','🖨 '+t('Job report'),`data-k="jobrep" data-oid="${o.id}"`,'sm'))}`;
   }
   if(tab==='estimate'){
     const ws=worksOf(o.id); let rows='';

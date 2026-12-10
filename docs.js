@@ -205,7 +205,7 @@ function docSafety(oid){
 function showDoc(d){
   window.CUR=d;
   $('#pgs').textContent=`@page{size:A4 ${d.orient};margin:11mm}`;
-  $('#docview').innerHTML=`<div class="dv-bar noprint"><button class="btn" data-a="docClose">← ${t('Back')}</button><b class="dv-t">${esc(d.title)}</b><button class="btn" data-a="docEdit">✎ ${t('Edit text')}</button>${['contract','receipt','handover'].includes(d.kind)?'':`<button class="btn" data-a="docXlsx">📊 Excel</button>`}<button class="btn pri" data-a="docPdf">📤 PDF</button><button class="btn" data-a="docPrint">🖨 ${t('Print')}</button></div>
+  $('#docview').innerHTML=`<div class="dv-bar noprint"><button class="btn" data-a="docClose">← ${t('Back')}</button><b class="dv-t">${esc(d.title)}</b><button class="btn" data-a="docEdit">✎ ${t('Edit text')}</button>${['contract','receipt','handover'].includes(d.kind)||d.noxls?'':`<button class="btn" data-a="docXlsx">📊 Excel</button>`}${d.nopdf?'':`<button class="btn pri" data-a="docPdf">📤 PDF</button>`}<button class="btn" data-a="docPrint">🖨 ${t('Print')}</button></div>
 <div class="dv-note noprint">${t('Documents are in Russian (legal forms). Check the data, tap “Edit text” to tweak anything. PDF / Excel open the share sheet on a phone (WhatsApp, Telegram, email…) and download on a PC.')} ${t('Templates are for reference — have a lawyer/accountant confirm them.')}</div>
 <div class="sheet ${d.orient}" id="sheet">${d.html}</div>`;
   document.body.classList.add('viewing'); $('#docview').scrollTop=0; const sh=$('#sheet'); sh.style.zoom=Math.min(1,(innerWidth-16)/sh.offsetWidth);
@@ -217,6 +217,7 @@ function openDoc(kind,p){
       case 'contract':d=docContract(p.oid);break; case 'estimate':d=docEstimate(p.oid,'est');break; case 'kp':d=docEstimate(p.oid,'kp');break;
       case 'ks2':d=docKS2(p.aid);break; case 'ks3':d=docKS3(p.aid);break; case 'act':d=docSimpleAct(p.aid);break; case 'invoice':d=docInvoice(p.iid);break;
       case 'timesheet':d=docTimesheet(p.oid,p.month);break; case 'payroll':d=docPayroll(p.from,p.to,p.oid);break; case 'receipt':d=docReceipt(p.pid);break; case 'safety':d=docSafety(p.oid);break; case 'handover':d=docHandover(p.wid,p.mode,p.ids,p.date);break;
+      default: d=V2DOC[kind](p);
     }
     d.kind=kind; showDoc(d);
   }catch(e){console.error(e);toast(t('Fill in the required data first')+' ('+e.message+')')}

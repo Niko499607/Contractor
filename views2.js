@@ -22,7 +22,7 @@ A.qExp=d=>formExpense(null,d.oid); A.qInc=d=>formIncome(null,d.oid); A.qTask=d=>
 A.editTime=d=>formTime(d.id);
 function formTime(id){const e=by('time',id);openForm({title:'Edit hours',data:e,fields:[{k:'wid',l:'Worker',t:'sel',o:()=>wrkOpts()},{k:'oid',l:'Job',t:'sel',o:()=>objOpts('General / overhead')},{k:'date',l:'Date',t:'date',half:1},{k:'units',l:'Hours / days / pieces',t:'num',half:1,req:1},{k:'rate',l:'Rate, ₽',t:'num',half:1},{k:'note',l:'Note',t:'text'}],onSave:v=>{put('time',Object.assign(e,v))},onDelete:()=>del('time',id)})}
 A.qHours=d=>{
-  const ws=DB.workers.filter(w=>w.active!==false); if(!ws.length){toast(t('Add a worker first'));return}
+  const ws=DB.workers.filter(isAct); if(!ws.length){toast(t('Add a worker first'));return}
   openForm({title:'Log hours for a day',data:{date:today(),oid:d.oid||''},fields:[{k:'date',l:'Date',t:'date',half:1},{k:'oid',l:'Job',t:'sel',o:()=>objOpts('General / overhead'),half:1}],
     extra:`<div class="plist">${ws.map(w=>`<div class="prow"><span><b>${esc(w.name)}</b><small>${esc(w.role||'')} · ${fn(w.rate)} ₽/${unitLabel(w)}</small></span><input data-wid="${w.id}" inputmode="decimal" placeholder="${w.payType==='day'?1:w.payType==='piece'?'':8}"></div>`).join('')}</div><small>${t('Leave empty for people who did not work. Use “h” for hourly, days for daily, pieces for piece-rate.')}</small>`,
     onSave:(v,f)=>{let n=0;$$('input[data-wid]',f).forEach(i=>{const u=num(i.value);if(u>0){const w=by('workers',i.dataset.wid);put('time',Object.assign({id:uid(),wid:w.id,oid:v.oid,date:v.date||today(),units:u,note:''},rateFor(w,v.oid,v.date||today())));n++}});toast(n+' '+t('entries saved'))}});
@@ -36,8 +36,8 @@ function formSafety(id,oid){const e=id?by('safety',id):{date:today(),oid:oid||''
 PAGES.people=()=>{
   const tab=R.q.t||'crew', m=today().slice(0,7); let body='';
   if(tab==='crew'){
-    body=crewBar()+(DB.workers.length?crewFiltered().sort((a,b)=>(b.active!==false)-(a.active!==false)||a.name.localeCompare(b.name,lang)).map(w=>{const s=wStats(w.id),sm=wStats(w.id,m+'-01',m+'-31'),lb=lastBriefing(w.id);const warn=[];if(w.active!==false&&(!lb||lb<addDays(today(),-180)))warn.push('🦺');if(w.med&&w.med<=addDays(today(),30))warn.push('⚕');if(['patentTo','migTo','pExp','insTo'].some(k=>w[k]&&w[k]<=addDays(today(),30)))warn.push('🛂');
-      return `<a class="row ${w.active===false?'dim':''}" href="#/worker/${w.id}"><div class="rl"><b>${esc(w.name)} ${warn.join(' ')} ${empChip(w)}</b><small>${esc(w.role||'')} · ${fn(w.rate)} ₽/${unitLabel(w)} · ${t('this month')}: ${fq(sm.units)} ${unitLabel(w)}</small></div><div class="rr"><small>${s.balance>=0?t('you owe'):t('advanced')}</small><b class="${s.balance>0?'warnt':''}">${fm(Math.abs(s.balance))}</b></div></a>`}).join(''):empty('No workers yet. Add the people who work for you.'));
+    body=crewBar()+(DB.workers.length?crewFiltered().sort((a,b)=>(b.active!==false)-(a.active!==false)||a.name.localeCompare(b.name,lang)).map(w=>{const s=wStats(w.id),sm=wStats(w.id,m+'-01',m+'-31'),lb=lastBriefing(w.id);const warn=[];if(w.active!==false&&(!lb||lb<addDays(today(),-180)))warn.push('🦺');if(w.med&&w.med<=addDays(today(),30))warn.push('⚕');if(isAct(w)&&wDocWarn(w))warn.push('📄');if(['patentTo','migTo','pExp','insTo'].some(k=>w[k]&&w[k]<=addDays(today(),30)))warn.push('🛂');
+      return `<a class="row ${w.active===false||w.archived?'dim':''}" href="#/worker/${w.id}">${avatar(w)}<div class="rl"><b>${esc(w.name)} ${warn.join(' ')} ${empChip(w)}</b><small>${esc(w.role||'')} · ${fn(w.rate)} ₽/${unitLabel(w)} · ${t('this month')}: ${fq(sm.units)} ${unitLabel(w)}</small></div><div class="rr"><small>${s.balance>=0?t('you owe'):t('advanced')}</small><b class="${s.balance>0?'warnt':''}">${fm(Math.abs(s.balance))}</b></div></a>`}).join(''):empty('No workers yet. Add the people who work for you.'));
   }
   if(tab==='time'){
     const mm=R.q.m||m, es=DB.time.filter(e=>monthOf(e.date)===mm).sort((a,b)=>b.date.localeCompare(a.date));
@@ -53,16 +53,17 @@ PAGES.people=()=>{
 C.monthF=(el,d)=>{const q=Object.assign({},R.q,{[d.k]:el.value});location.hash='#/'+R.page+(R.id?'/'+R.id:'')+'?'+new URLSearchParams(q)};
 function formWorker(id){const w=id?by('workers',id):{active:true,payType:'hour',hired:today()};
   openForm({title:id?'Edit worker':'New worker',data:w,fields:[{k:'name',l:'Full name',t:'text',req:1},{k:'role',l:'Trade / position',t:'text',ph:t('Plasterer, tiler, helper…')},{k:'chief',l:'Reports to (chief / foreman)',t:'sel',o:()=>[['',t('— nobody —')],...wrkOpts().filter(x=>x[0]!==id)],hint:'Signs for the employer on handover acts; empty = you'},{k:'payType',l:'Pay is per',t:'sel',half:1,o:()=>[['hour',t('Hour')],['day',t('Day / shift')],['piece',t('Piece / unit')]]},{k:'rate',l:'Rate, ₽',t:'num',half:1},{k:'phone',l:'Phone',t:'tel'},{k:'emp',l:'Employment at my ИП',t:'sel',o:()=>[['',t('Not set')],['official',t('Official (employed by my ИП)')],['unofficial',t('Unofficial (informal work)')]]},{k:'empDoc',l:'Contract / order №',t:'text',half:1,hint:'Only if official'},{k:'empDate',l:'Employed since',t:'date',half:1},{k:'hired',l:'Started',t:'date',half:1},{k:'med',l:'Medical check valid until',t:'date',half:1},{k:'active',l:'Active (shows in daily log)',t:'chk'},{k:'note',l:'Notes',t:'area'}],
-    onSave:v=>{const r=put('workers',Object.assign({},w,v,{id:w.id||uid()}));if(!id)setTimeout(()=>go('worker/'+r.id),0)},onDelete:id?()=>{if(DB.time.some(e=>e.wid===id)||DB.pays.some(p=>p.wid===id)){toast(t('Has history — mark as not active instead'));return}del('workers',id);go('people')}:null})}
+    onSave:v=>{const r=put('workers',Object.assign({},w,v,{id:w.id||uid()}));if(!id)setTimeout(()=>go('worker/'+r.id),0)},onDelete:id?()=>{if(DB.time.some(e=>e.wid===id)||DB.pays.some(p=>p.wid===id)){toast(t('Has history — mark as not active instead'));return}wipeWorkerFiles(id);del('workers',id);go('people')}:null})}
 A.newWorker=()=>formWorker(); A.editWorker=d=>formWorker(d.id);
 PAGES.worker=()=>{
   const w=by('workers',R.id); if(!w)return empty('Not found'); const s=wStats(w.id), m=today().slice(0,7), sm=wStats(w.id,m+'-01',m+'-31'), lb=lastBriefing(w.id);
   const es=DB.time.filter(e=>e.wid===w.id).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,40), ps=DB.pays.filter(p=>p.wid===w.id).sort((a,b)=>b.date.localeCompare(a.date));
-  return `<div class="page"><div class="ph"><a class="back" href="#/people">←</a><h1>${esc(w.name)}</h1>${w.active===false?chip(t('not active'),'mute'):''}</div><p class="mut">${esc(w.role||'')} · ${fn(w.rate)} ₽/${unitLabel(w)}${w.phone?` · <a href="tel:${esc(w.phone)}">${esc(w.phone)}</a>`:''}</p>
+  return `<div class="page"><div class="ph"><a class="back" href="#/people">←</a><h1>${esc(w.name)}</h1>${w.active===false?chip(t('not active'),'mute'):''}${w.archived?chip('🗄 '+t('Archived'),'mute'):''}</div>${wHead(w)}<p class="mut">${esc(w.role||'')} · ${fn(w.rate)} ₽/${unitLabel(w)}${w.phone?` · <a href="tel:${esc(w.phone)}">${esc(w.phone)}</a>`:''}</p>
 <div class="tiles"><div class="tile"><small>${t('Earned (all time)')}</small><b>${fm(s.accrued+s.bonus-s.fine)}</b></div><div class="tile"><small>${t('Paid (all time)')}</small><b>${fm(s.paid)}</b></div><div class="tile ${s.balance>0?'warnb':''}"><small>${s.balance>=0?t('You owe'):t('Advanced extra')}</small><b>${fm(Math.abs(s.balance))}</b></div><div class="tile"><small>${t('This month')}</small><b>${fq(sm.units)} ${unitLabel(w)}</b></div></div>
 <div class="quick wrap">${btn('payWorker','₽ '+t('Advance'),`data-wid="${w.id}" data-kind="advance"`,'pri')}${btn('payWorker','₽ '+t('Salary'),`data-wid="${w.id}" data-kind="salary"`)}${btn('payWorker','+ '+t('Bonus'),`data-wid="${w.id}" data-kind="bonus"`)}${btn('payWorker','− '+t('Deduction'),`data-wid="${w.id}" data-kind="fine"`)}${btn('editWorker','✎',`data-id="${w.id}"`)}</div>
 ${workerPlan(w)}
 ${personalCard(w)}
+${wDocsCard(w)}
 ${termsCard(w)}
 ${kitCard(w)}
 ${card('Safety & papers',kvs([['Employment',empChip(w)+(w.empDoc?' '+esc(w.empDoc):'')+(w.empDate?' · '+fd(w.empDate):'')],['Last safety briefing',lb?fd(lb):`<span class="neg">${t('never')}</span>`],['Medical check until',w.med?fd(w.med):''],['Started',w.hired?fd(w.hired):''],['Notes',esc(w.note||'')]]),btn('qBrief','🦺 '+t('Briefing'),'','sm'))}
@@ -169,9 +170,9 @@ ${inp('company','Full name as on documents','ИП Иванов Иван Иван
 ${card('Bank details (for invoices)',`${inp('bank','Bank name')}${inp('bik','БИК')}${inp('rs','Settlement account (р/с)')}${inp('ks','Correspondent account (к/с)')}`)}
 ${card('Defaults',`${inp('taxRate','Tax rate on income, %  (reserve estimate)','6','n')}${inp('warranty','Warranty, months','12','n')}${inp('penalty','Penalty, % per day','0.1','n')}${inp('nextInv','Next invoice №','1','n')}`)}
 ${card('Language',`<p>${langPill()}</p><p class="mut">${t('Documents always print in Russian; the app interface switches.')}</p>`)}
-${card('Backup & sync between phone and PC',`<p class="mut">${t('Your data lives on this device, encrypted. To use the app on another device: export here, import there. Importing merges — newer records win, nothing is overwritten blindly.')}</p><div class="quick wrap">${btn('exportData','⬇ '+t('Export backup'),'data-p="1"','pri')}${btn('exportData','⬇ '+t('Without photos'),'data-p=""')}${btn('importData','⬆ '+t('Import / merge'))}</div>`)}
+${backupCard()}
 ${card('Account',`<p>${t('Signed in as')} <b>${esc(acct.login)}</b></p><div class="quick wrap">${btn('chPw','🔑 '+t('Change password'))}${btn('logout','⎋ '+t('Sign out'),'','pri')}</div><div class="quick wrap">${btn('sample',t('Load sample data'))}${sampleCount()?btn('removeSample',t('Remove sample data')):''}${btn('eraseData',t('Erase all business data'),'','danger')}${btn('delAcct',t('Delete account'),'','danger')}</div>`)}
-<p class="mut c">Foreman v1.1</p></div>`;
+<p class="mut c">Foreman v2.0</p></div>`;
 };
 C.set=(el,d)=>{const k=d.k;let v=el.value.trim();if(['taxRate','warranty','penalty','nextInv'].includes(k))v=num(v);DB.set[k]=v;DB.set.u=Date.now();save();toast(t('Saved'))};
 A.exportData=async d=>{await exportAll(!!d.p);toast(t('Backup downloaded'))};

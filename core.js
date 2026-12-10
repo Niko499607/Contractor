@@ -100,6 +100,7 @@ function shrinkImage(file,max=1280,q=.72){return new Promise((res,rej)=>{const i
 function put(col,o){o.u=Date.now();const a=DB[col];const i=a.findIndex(x=>x.id===o.id);if(i<0)a.push(o);else a[i]=o;save();return o}
 function del(col,id){DB[col]=DB[col].filter(x=>x.id!==id);DB.tomb[id]=Date.now();save()}
 const by=(col,id)=>DB[col].find(x=>x.id===id);
+const isAct=w=>w.active!==false&&!w.archived;
 function delObject(oid){
   ['works','acts','invoices','time','expenses','incomes','safety','tasks','pays'].forEach(c=>DB[c].filter(x=>x.oid===oid).forEach(x=>{ if(c==='pays'){x.oid='';x.u=Date.now()} else del(c,x.id)}));
   DB.photos.filter(p=>p.oid===oid).forEach(p=>{delPhoto(p.id);del('photos',p.id)}); del('objects',oid);

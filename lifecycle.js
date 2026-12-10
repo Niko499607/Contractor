@@ -49,7 +49,7 @@ function lifecycleCard(o){
   const st=o.status;
   if(st==='lost') return '';
   if(st==='done'){
-    return card('Job is finished',`<p class="mut">${t('Finished')}: ${o.finished?fd(o.finished):''}</p><div class="quick">${btn('reopenObj',t('Reopen job'),`data-id="${o.id}"`,'sm')}</div>`);
+    return card('Job is finished',`<p class="mut">${t('Finished')}: ${o.finished?fd(o.finished):''}</p>${forcedBlock(o)}<div class="quick wrap">${btn('reopenObj',t('Reopen job'),`data-id="${o.id}"`,'sm')}${archBtn(o)}${btn('doc','🖨 '+t('Job report'),`data-k="jobrep" data-oid="${o.id}"`,'sm')}</div>`);
   }
   if(st==='quote'||st==='paused'){
     const c=startCheck(o), all=c.every(x=>x.ok);
@@ -62,7 +62,7 @@ function lifecycleCard(o){
     const tap=x.doc?` data-a="toggleDoc" data-id="${o.id}" data-k="${x.doc}"`:'';
     h+=`<div class="row"${tap}${x.doc?'':' style="cursor:default"'}><div class="rl"><b>${t(x.l)}</b>${x.d?`<small>${esc(x.d)}</small>`:(x.doc&&!x.ok?`<small>${t('tap to mark as signed')}</small>`:'')}</div><div class="rr">${okMark(x.ok)}</div></div>`;
   });
-  return card('Closing checklist',`<div class="bar big"><i style="width:${Math.round(n/c.length*100)}%"></i></div><p class="mut">${n} ${t('of')} ${c.length}</p>${h}<div class="quick">${btn('finishObj',t('Finish job'),`data-id="${o.id}"`,all?'pri':'')}${btn('startObj',t('Pause'),`data-id="${o.id}" data-pause="1"`,'sm')}</div>`);
+  return card('Closing checklist',`<div class="bar big"><i style="width:${Math.round(n/c.length*100)}%"></i></div><p class="mut">${n} ${t('of')} ${c.length}</p>${h}<div class="quick">${btn('finishObj',t('Finish job'),`data-id="${o.id}"`,all?'pri':'')}${btn('startObj',t('Pause'),`data-id="${o.id}" data-pause="1"`,'sm')}${all?'':btn('finishAnyway',t('Finish anyway…'),`data-id="${o.id}"`,'sm')}</div>`);
 }
 Object.assign(L,{'Pause':'Приостановить','You owe':'Вы должны','Paid up':'Рассчитан'});
 A.startObj=d=>{
@@ -76,7 +76,7 @@ A.finishObj=d=>{
   if(!closeCheck(o).every(x=>x.ok)){toast(t('Not everything is done yet — see the checklist'));return}
   askConfirm(t('Finish this job? It will be marked as completed.'),()=>{put('objects',Object.assign({},o,{status:'done',finished:today()}));toast(t('Job finished'))});
 };
-A.reopenObj=d=>{const o=by('objects',d.id);askConfirm(t('Reopen this job?'),()=>{put('objects',Object.assign({},o,{status:'active',finished:''}))})};
+A.reopenObj=d=>{const o=by('objects',d.id);askConfirm(t('Reopen this job?'),()=>{const n=Object.assign({},o,{status:'active',finished:'',archived:false});delete n.forced;put('objects',n)})};
 A.toggleDoc=d=>{const o=by('objects',d.id),dc=Object.assign({},o.docs||{});dc[d.k]=!dc[d.k];put('objects',Object.assign({},o,{docs:dc}));render(true)};
 const objStatusField=o=>{
   if(o.status==='done') return [];
@@ -122,7 +122,7 @@ A.wAssign=d=>{const w=by('workers',d.wid);
   openForm({title:'Assign to jobs',data:{oids:w.oids||[]},fields:[{k:'oids',l:'Jobs',t:'multi',o:DB.objects.filter(o=>(o.status!=='done'&&o.status!=='lost')||(w.oids||[]).includes(o.id)).map(o=>[o.id,o.name])}],
     onSave:v=>{put('workers',Object.assign({},w,{oids:v.oids}))}})};
 A.wAssignObj=d=>{const o=by('objects',d.id);
-  openForm({title:'Assign crew',data:{ids:assignedTo(o.id).map(w=>w.id)},fields:[{k:'ids',l:'Assigned crew',t:'multi',o:DB.workers.filter(w=>w.active!==false||(w.oids||[]).includes(o.id)).map(w=>[w.id,w.name])}],
+  openForm({title:'Assign crew',data:{ids:assignedTo(o.id).map(w=>w.id)},fields:[{k:'ids',l:'Assigned crew',t:'multi',o:DB.workers.filter(w=>isAct(w)||(w.oids||[]).includes(o.id)).map(w=>[w.id,w.name])}],
     onSave:v=>{DB.workers.forEach(w=>{const has=(w.oids||[]).includes(o.id),want=v.ids.includes(w.id);if(has!==want)put('workers',Object.assign({},w,{oids:want?[...(w.oids||[]),o.id]:(w.oids||[]).filter(x=>x!==o.id)}))})}})};
 function formDayAdd(wid,date,oid){const w=by('workers',wid);
   openForm({title:'Worked on',data:{oid:oid||'',units:dayUnits(w),note:''},fields:[{k:'oid',l:'Job',t:'sel',o:()=>jobOptsFor(w)},{k:'units',l:'Hours / days / pieces',t:'num',req:1,half:1},{k:'note',l:'Note',t:'text',half:1}],
@@ -151,12 +151,12 @@ function jobCrewCard(o){
 }
 function crewFiltered(){
   const e=R.q.e||'', j=R.q.j||'';
-  return DB.workers.filter(w=>(!e||w.emp===e)&&(!j||(w.oids||[]).includes(j)||DB.time.some(x=>x.wid===w.id&&x.oid===j)));
+  return DB.workers.filter(w=>(e==='archive'?!!w.archived:(!w.archived&&(!e||w.emp===e)))&&(!j||(w.oids||[]).includes(j)||DB.time.some(x=>x.wid===w.id&&x.oid===j)));
 }
 function crewBar(){
   const e=R.q.e||'', j=R.q.j||'', q=(k,v)=>'#/people?'+new URLSearchParams(Object.assign({},R.q,{t:'crew',[k]:v}));
-  const nOff=DB.workers.filter(w=>w.emp==='official').length, nUn=DB.workers.filter(w=>w.emp==='unofficial').length;
-  return `<div class="chips">${[['','Everyone',DB.workers.length],['official','Official',nOff],['unofficial','Unofficial',nUn]].map(([k,l,n])=>`<a class="chip ${e===k?'on':''}" href="${q('e',k)}">${t(l)} · ${n}</a>`).join('')}</div>`+
+  const live=DB.workers.filter(w=>!w.archived), nOff=live.filter(w=>w.emp==='official').length, nUn=live.filter(w=>w.emp==='unofficial').length, nAr=DB.workers.length-live.length;
+  return `<div class="chips">${[['','Everyone',live.length],['official','Official',nOff],['unofficial','Unofficial',nUn],['archive','Archive',nAr]].map(([k,l,n])=>`<a class="chip ${e===k?'on':''}" href="${q('e',k)}">${t(l)} · ${n}</a>`).join('')}</div>`+
   (DB.objects.length?`<div class="filter"><select data-c="crewJob">${[['',t('All jobs')],...DB.objects.filter(o=>o.status!=='lost').map(o=>[o.id,t('On job')+': '+o.name])].map(([a,b])=>`<option value="${esc(a)}"${a===j?' selected':''}>${esc(b)}</option>`).join('')}</select></div>`:'');
 }
 C.crewJob=el=>{const q=Object.assign({},R.q,{t:'crew',j:el.value});location.hash='#/people?'+new URLSearchParams(q)};

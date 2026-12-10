@@ -107,3 +107,14 @@ h1{font-size:23px;margin:4px 0 12px;letter-spacing:-.02em}.ph{display:flex;align
 .wcal .d{min-height:44px;border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;cursor:pointer;line-height:1.15;user-select:none}
 .wcal .d b{font-size:11px}.wcal .d.td{outline:2px solid var(--ink);outline-offset:-2px}
 .calnav{display:flex;align-items:center;justify-content:space-between;gap:8px}.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px}.legend .lg{display:inline-flex;align-items:center;gap:5px}.legend i{width:10px;height:10px;border-radius:50%;display:inline-block}
+
+/* v2.0 */
+.av{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:var(--line,#ddd);color:var(--ink,#222);font-weight:700;font-size:14px;overflow:hidden;flex:none;margin-right:10px}
+.av img{width:100%;height:100%;object-fit:cover}.av.big{width:84px;height:84px;font-size:28px;margin:0}
+.row>.av{align-self:center}
+.whead{display:flex;gap:14px;align-items:center;margin:6px 0 10px}.wmeta p{margin:4px 0}
+.avbtn{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:4px;padding:0;color:inherit;cursor:pointer}.avbtn small{font-size:11px;color:var(--mut,#888)}
+.warnbox{border:1px solid #d9a400;background:rgba(242,183,5,.12);border-radius:10px;padding:10px 12px;margin:10px 0}.warnbox ul{margin:6px 0 6px 18px;padding:0}.warnbox p{margin:6px 0 0}
+.fgrid{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}.fthumb{width:86px;height:86px;border:1px solid var(--line,#ccc);border-radius:8px;background:var(--surf,#fff);padding:0;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:28px;color:inherit}
+.fthumb img{width:100%;height:100%;object-fit:cover}.fthumb small{font-size:10px;max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sheet .scan img{max-width:100%;max-height:250mm;display:block;margin:6px auto}.sheet .scan.pb{break-before:page;margin-top:14px}
