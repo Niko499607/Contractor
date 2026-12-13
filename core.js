@@ -19,8 +19,8 @@ const longDate=s=>{if(!s)return '«___» __________ 20__ г.';const [y,m,d]=s.sp
 let lang=(()=>{try{return localStorage.getItem('st_lang')||'ru'}catch(e){return 'ru'}})();
 const L={};
 function t(k){ if(lang==='ru'){ if(!(k in L)) (window.__missing=window.__missing||new Set()).add(k); return L[k]??k;} return k; }
-const THEMES=[['auto','Auto (system)',['#e6e8e4','#f6f7f4','#f2b705']],['light','Light',['#e6e8e4','#f6f7f4','#f2b705']],['dark','Dark',['#14181b','#1d2327','#f2b705']],['steel','Steel blue',['#e2e7ed','#f4f6f9','#4a77a8']],['sage','Sage green',['#e3e9e2','#f4f7f2','#4f7d5b']],['sand','Warm sand',['#ebe6df','#f8f5f0','#9a6433']],['plum','Soft plum',['#e8e5ec','#f6f4f8','#76608f']],['midnight','Midnight blue',['#111821','#192330','#6b9bd1']],['forest','Night forest',['#121a16','#1a2520','#6fb08a']]];
-let theme=(()=>{try{return localStorage.getItem('st_theme')||'auto'}catch(e){return 'auto'}})();
+const THEMES=[['auto','Auto (system)',['#e6e8e4','#f6f7f4','#f2b705']],['light','Light',['#e6e8e4','#f6f7f4','#f2b705']],['sand','Warm sand',['#ebe6df','#f8f5f0','#9a6433']],['dark','Dark',['#14181b','#1d2327','#f2b705']],['midnight','Midnight blue',['#0f161f','#172130','#6b9bd1']],['forest','Night forest',['#101813','#18241d','#6fb08a']],['steel','Steel blue',['#13171c','#1b2128','#7da4cf']],['plum','Soft plum',['#161320','#201c2e','#b39ad4']],['ember','Ember',['#1a1411','#251d18','#e5894a']],['teal','Deep teal',['#0f1a1b','#172628','#4fbdb9']]];
+let theme=(()=>{try{const v=localStorage.getItem('st_theme')||'auto';return v==='sage'?'forest':v}catch(e){return 'auto'}})();
 function applyTheme(){const el=document.documentElement;if(theme==='auto')el.removeAttribute('data-theme');else el.setAttribute('data-theme',theme);
   const top=getComputedStyle(el).getPropertyValue('--top').trim()||'#1d2327';const m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('content',top)}
 function setTheme(k){theme=k;try{localStorage.setItem('st_theme',k)}catch(e){}applyTheme()}
@@ -184,4 +184,4 @@ const CATS=[['materials','Materials'],['tools','Tools & equipment'],['rent','Equ
 const catLabel=c=>(CATS.find(x=>x[0]===c)||CATS[9])[1];
 
 /* ================= toast / confirm ================= */
-let _tt; function toast(m){const e=$('#toast');if(!e)return;e.textContent=m;e.classList.add('on');clearTimeout(_tt);_tt=setTimeout(()=>e.classList.remove('on'),2600)}
+let _tt; function toast(m,ms){const e=$("#toast");if(!e)return;e.textContent=m;e.classList.add("on");clearTimeout(_tt);_tt=setTimeout(()=>e.classList.remove("on"),ms||2600)}

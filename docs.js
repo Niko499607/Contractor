@@ -155,13 +155,15 @@ function docInvoice(iid){
 function docTimesheet(oid,month){
   const o=oid?by('objects',oid):null, [y,m]=month.split('-').map(Number), days=new Date(y,m,0).getDate();
   const es=DB.time.filter(e=>monthOf(e.date)===month&&(!oid||e.oid===oid));
-  const ids=[...new Set(es.map(e=>e.wid))]; let n=0;
+  const lvOn=(wid,dd)=>{const w=by('workers',wid);return w&&(w.leave||[]).find(x=>!x.del&&x.st==='ok'&&x.from<=dd&&dd<=x.to)};
+  const lvIds=DB.workers.filter(w=>(w.leave||[]).some(x=>!x.del&&x.st==='ok'&&x.from.slice(0,7)<=month&&month<=x.to.slice(0,7))&&(!oid||es.some(e=>e.wid===w.id))).map(w=>w.id);
+  const ids=[...new Set([...es.map(e=>e.wid),...lvIds])]; let n=0;
   const head=Array.from({length:days},(_,i)=>`<th>${i+1}</th>`).join('');
   const rows=ids.map(id=>{const w=by('workers',id)||{name:'?',role:''};n++;let tot=0;
-    const cells=Array.from({length:days},(_,i)=>{const d=`${month}-${String(i+1).padStart(2,'0')}`;const v=sum(es.filter(e=>e.wid===id&&e.date===d),e=>e.units);tot+=v;return `<td class="c">${v?fq(v):''}</td>`}).join('');
+    const cells=Array.from({length:days},(_,i)=>{const d=`${month}-${String(i+1).padStart(2,'0')}`;const v=sum(es.filter(e=>e.wid===id&&e.date===d),e=>e.units);tot+=v;const lv=!v&&lvOn(id,d);return `<td class="c">${v?fq(v):(lv?(lv.type==='sick'?'Б':'О'):'')}</td>`}).join('');
     return `<tr><td class="c">${n}</td><td>${esc(w.name)}</td><td>${esc(w.role||'')}</td>${cells}<td class="c"><b>${fq(tot)}</b></td></tr>`}).join('');
   return {title:'Табель '+month,orient:'landscape',html:`<h2 class="c">ТАБЕЛЬ УЧЁТА РАБОЧЕГО ВРЕМЕНИ</h2>
-<p class="c">${esc(co().name)} · ${o?'Объект: «'+esc(o.name)+'»':'Все объекты'} · ${MONTHS_RU[m-1]} ${y} г.<br><small>(отработано часов/дней/единиц по каждому числу)</small></p>
+<p class="c">${esc(co().name)} · ${o?'Объект: «'+esc(o.name)+'»':'Все объекты'} · ${MONTHS_RU[m-1]} ${y} г.<br><small>(отработано часов/дней/единиц по каждому числу; Б — больничный, О — выходной/отгул по заявке)</small></p>
 <table class="dt tiny"><thead><tr><th>№</th><th>ФИО</th><th>Должность</th>${head}<th>Итого</th></tr></thead><tbody>${rows||`<tr><td colspan="${days+4}" class="c">Нет записей за период</td></tr>`}</tbody></table>
 <p><br>Ответственный: ___________________ / ${esc(co().dir)} /</p>`};
 }

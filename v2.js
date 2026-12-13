@@ -261,7 +261,7 @@ function backupCard(){
   const lb=lastBackup(), n=COLS.reduce((a,c)=>a+DB[c].length,0), ph=DB.photos.length, ago=lb?daysAgo(lb):null;
   return card('Backup & restore',`<p class="mut">${t('The backup is one file with ALL your data: jobs, crew, money, documents, photos and scans. Send it to yourself (Telegram “Saved messages”, Google Drive, email) — then a lost or broken phone costs you nothing.')}</p>
 <div class="tiles t3"><div class="tile ${ago==null||ago>7?'warnb':''}"><small>${t('Last backup')}</small><b>${lb?(ago===0?t('today'):ago+' '+t('days ago')):t('never')}</b></div><div class="tile"><small>${t('records')}</small><b>${n}</b></div><div class="tile"><small>${t('photos & scans')}</small><b>${ph}</b></div></div>
-<div class="quick wrap">${btn('backupNow','⬇ '+t('Back up now'),'','pri')}${btn('importData','⬆ '+t('Restore from file'))}</div>
+<div class="quick wrap">${btn('backupNow','⬇ '+t('Back up now'),'','pri')}${btn('importData','⬆ '+t('Restore from file'))}${btn('bkCheck','✔ '+t('Check a backup file'),'','sm')}</div>
 <p class="mut">${t('New phone: open the app, on the sign-in screen tap “Restore from a backup file”, pick the file, create a login and password — everything comes back.')}</p>`);
 }
 const _home2=PAGES.home;

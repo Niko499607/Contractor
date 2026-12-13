@@ -41,7 +41,7 @@ Object.assign(L,{
 'Legal':'Юридическое','Stage 1':'Этап 1','Plan':'План','Remaining':'Остаток','Tools':'Инструмент','Total.':'Итого','Day':'День','Shift':'Смена','Today':'Сегодня','Yesterday':'Вчера','Sunday':'Воскресенье'
 });
 
-Object.assign(L,{'Appearance':'Оформление','Auto (system)':'Авто (как в системе)','Light':'Светлая','Dark':'Тёмная','Steel blue':'Стальная синяя','Sage green':'Шалфей','Warm sand':'Тёплый песок','Soft plum':'Мягкая слива','Midnight blue':'Полночный синий','Night forest':'Ночной лес'});
+Object.assign(L,{'Appearance':'Оформление','Auto (system)':'Авто (как в системе)','Light':'Светлая','Dark':'Тёмная','Steel blue':'Стальная синяя','Sage green':'Шалфей','Warm sand':'Тёплый песок','Soft plum':'Мягкая слива','Midnight blue':'Полночный синий','Night forest':'Ночной лес','Ember':'Тлеющий уголь','Deep teal':'Глубокая бирюза'});
 
 Object.assign(L,{'Remove sample data':'Удалить пример данных','Remove all sample data? Anything you added yourself stays.':'Удалить все примерные данные? То, что вы добавили сами, останется.','Sample data removed':'Примерные данные удалены'});
 
