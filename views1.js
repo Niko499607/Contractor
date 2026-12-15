@@ -140,6 +140,7 @@ PAGES.home=()=>{
   DB.tasks.filter(x=>!x.done&&x.due&&x.due<=addDays(td,2)).forEach(x=>al.push([x.due<td?'bad':'warn',`${x.due<td?t('Overdue'):t('Due soon')}: ${x.text} (${fd(x.due)})`,'tasks']));
   DB.clients.filter(c=>c.next&&c.next<=td&&c.status!=='signed'&&c.status!=='lost').forEach(c=>al.push(['warn',`${t('Contact client')}: ${c.name}`,'client/'+c.id]));
   DB.acts.filter(a=>a.status==='draft').forEach(a=>al.push(['mute',`${t('Draft act')} №${a.no} — ${oName(a.oid)}`,'act/'+a.id]));
+  DB.invoices.filter(i=>!i.paid&&typeof invDue==='function'&&invDue(i)<td).forEach(i=>al.push(['bad',`${t('Invoice overdue')}: №${i.no} — ${oName(i.oid)} (${fm(i.amount)})`,'cash']));
   DB.objects.filter(o=>o.status==='active').forEach(o=>{const f=objFin(o.id);if(f.owed>0&&actsOf(o.id).some(a=>a.status!=='draft'))al.push(['warn',`${t('Client owes')} ${fm(f.owed)} — ${o.name}`,'object/'+o.id+'?t=money']);if(f.contract>0&&f.cost>f.contract)al.push(['bad',`${t('Costs exceed contract')}: ${o.name}`,'object/'+o.id]);});
   DB.workers.filter(isAct).forEach(w=>{const lb=lastBriefing(w.id);if(!lb||lb<addDays(td,-180))al.push(['warn',`${t('Safety briefing due')}: ${w.name}`,'safety']);if(w.med&&w.med<=addDays(td,30))al.push([w.med<td?'bad':'warn',`${t('Medical check expires')}: ${w.name} (${fd(w.med)})`,'worker/'+w.id]);});
   const act=DB.objects.filter(o=>o.status==='active');
@@ -170,7 +171,7 @@ function formObject(id,cid){
   openForm({title:id?'Edit job':'New job',data:o,
     fields:[{k:'name',l:'Job name',t:'text',req:1,ph:'Apartment 45, Lenina 12'},{k:'cid',l:'Client',t:'sel',o:cliOpts},{k:'address',l:'Address',t:'text'},...objStatusField(o),{k:'mat',l:'Materials by',t:'sel',half:1,o:()=>[['contractor',t('Contractor')],['client',t('Client')],['mixed',t('Mixed')]]},
       {k:'start',l:'Start',t:'date',half:1},{k:'end',l:'Finish',t:'date',half:1},{k:'price',l:'Agreed contract price, ₽',t:'num',hint:'Leave empty to use the estimate total. Price changes are added on the job page.'},{k:'cno',l:'Contract №',t:'text',half:1},{k:'cdate',l:'Contract date',t:'date',half:1},
-      {k:'prepay',l:'Prepayment %',t:'num',half:1},{k:'warranty',l:'Warranty, months',t:'num',half:1},{k:'penalty',l:'Penalty % per day',t:'num'},{k:'note',l:'Notes',t:'area'}],
+      {k:'prepay',l:'Prepayment %',t:'num',half:1},{k:'warranty',l:'Warranty, months',t:'num',half:1},{k:'penalty',l:'Penalty % per day',t:'num'},{k:'inv',l:'Investor (if different from the client)',t:'text'},{k:'invOkpo',l:'Investor ОКПО',t:'text',half:1},{k:'okdp',l:'Activity code ОКДП (КС-2/КС-3)',t:'text',half:1,hint:'Leave empty to use the one from Settings'},{k:'note',l:'Notes',t:'area'}],
     onSave:v=>{const r=put('objects',Object.assign({},o,v,{id:o.id||uid()}));if(!id)setTimeout(()=>go('object/'+r.id),0)},
     onDelete:id?()=>{delObject(id);go('objects')}:null});
 }
@@ -233,7 +234,7 @@ const ACT_ST={draft:'Draft',submitted:'Submitted',signed:'Signed'};
 function formWork(id,oid){
   const w=id?by('works',id):{oid,unit:'м²',qty:1,sec:A._lastSec||''}; oid=w.oid;
   const secs=[...new Set(DB.works.filter(x=>x.oid===oid).map(x=>x.sec).filter(Boolean))];
-  openForm({title:id?'Edit work':'Add work',data:w,fields:[{k:'sec',l:'Section (room / stage)',t:'text',list:'secs',ph:t('e.g. Kitchen')},{k:'name',l:'Work',t:'text',req:1},{k:'unit',l:'Unit',t:'text',half:1,list:'units'},{k:'qty',l:'Quantity',t:'num',half:1,req:1},{k:'price',l:'Price per unit, ₽',t:'num',half:1,req:1},{k:'cost',l:'Your cost per unit, ₽',t:'num',half:1,hint:'Optional — to forecast margin'},{k:'code',l:'Rate code (for КС-2)',t:'text'}],
+  openForm({title:id?'Edit work':'Add work',data:w,fields:[{k:'sec',l:'Section (room / stage)',t:'text',list:'secs',ph:t('e.g. Kitchen')},{k:'name',l:'Work',t:'text',req:1},{k:'unit',l:'Unit',t:'text',half:1,list:'units'},{k:'qty',l:'Quantity',t:'num',half:1,req:1},{k:'price',l:'Price per unit, ₽',t:'num',half:1,req:1},{k:'cost',l:'Your cost per unit, ₽',t:'num',half:1,hint:'Optional — to forecast margin'},{k:'code',l:'Rate code (for КС-2)',t:'text',half:1},{k:'pos',l:'Estimate position № (for КС-2)',t:'text',half:1,hint:'Leave empty — numbered automatically'},{k:'mats',l:'Materials per unit of work',t:'area',rows:3,hint:'One per line: name; unit; amount per 1 unit of work'}],
     extra:`<datalist id="secs">${secs.map(s=>`<option value="${esc(s)}">`).join('')}</datalist><datalist id="units">${['м²','м.п.','м³','шт','компл','т','кг','л','час','смена','рейс','усл.'].map(s=>`<option value="${s}">`).join('')}</datalist>`,
     onSave:v=>{A._lastSec=v.sec;put('works',Object.assign({},w,v,{id:w.id||uid(),oid}))},onDelete:id?()=>del('works',id):null});
 }
@@ -280,10 +281,10 @@ function invRow(i){return `<div class="row"><div class="rl" data-a="editInv" dat
 function newInvoice(oid,act){
   const o=by('objects',oid),tot=contractPrice(oid),pre=r2(tot*(o.prepay??30)/100);
   const d={no:String(DB.set.nextInv||1),date:today(),amount:act?actTotal(act):pre,title:act?`Оплата выполненных работ по акту № ${act.no} от ${fd(act.date)}`:`Предоплата по договору № ${o.cno||'___'} (объект «${o.name}»)`};
-  openForm({title:'New invoice',data:d,fields:[{k:'no',l:'Invoice №',t:'text',half:1,req:1},{k:'date',l:'Date',t:'date',half:1},{k:'amount',l:'Amount, ₽',t:'num',req:1},{k:'title',l:'Description',t:'area'}],
-    onSave:v=>{const r=put('invoices',{id:uid(),oid,aid:act?act.id:'',no:v.no,date:v.date||today(),amount:v.amount,title:v.title,paid:false});if(String(v.no)===String(DB.set.nextInv)){DB.set.nextInv=(+v.no||0)+1;DB.set.u=Date.now()}setTimeout(()=>openDoc('invoice',{iid:r.id}),0)}});
+  openForm({title:'New invoice',data:d,fields:[{k:'no',l:'Invoice №',t:'text',half:1,req:1},{k:'date',l:'Date',t:'date',half:1},{k:'amount',l:'Amount, ₽',t:'num',half:1,req:1},{k:'due',l:'Pay by',t:'date',half:1,hint:'Empty — date + days from Settings'},{k:'title',l:'Description',t:'area'}],
+    onSave:v=>{const r=put('invoices',{id:uid(),oid,aid:act?act.id:'',no:v.no,date:v.date||today(),due:v.due||'',amount:v.amount,title:v.title,paid:false});if(String(v.no)===String(DB.set.nextInv)){DB.set.nextInv=(+v.no||0)+1;DB.set.u=Date.now()}setTimeout(()=>openDoc('invoice',{iid:r.id}),0)}});
 }
 A.newInv=d=>newInvoice(d.oid);
-A.editInv=d=>{const i=by('invoices',d.id);openForm({title:'Edit invoice',data:i,fields:[{k:'no',l:'Invoice №',t:'text',half:1},{k:'date',l:'Date',t:'date',half:1},{k:'amount',l:'Amount, ₽',t:'num'},{k:'title',l:'Description',t:'area'},{k:'paid',l:'Paid',t:'chk'}],onSave:v=>{put('invoices',Object.assign(i,v))},onDelete:()=>del('invoices',i.id)})};
+A.editInv=d=>{const i=by('invoices',d.id);openForm({title:'Edit invoice',data:i,fields:[{k:'no',l:'Invoice №',t:'text',half:1},{k:'date',l:'Date',t:'date',half:1},{k:'amount',l:'Amount, ₽',t:'num',half:1},{k:'due',l:'Pay by',t:'date',half:1,hint:'Empty — date + days from Settings'},{k:'title',l:'Description',t:'area'},{k:'paid',l:'Paid',t:'chk'}],onSave:v=>{put('invoices',Object.assign(i,v))},onDelete:()=>del('invoices',i.id)})};
 A.payInv=d=>{const i=by('invoices',d.id);openForm({title:'Mark invoice as paid',data:{date:today(),amount:i.amount},fields:[{k:'date',l:'Date received',t:'date',half:1},{k:'amount',l:'Amount, ₽',t:'num',half:1}],saveLabel:'Record payment',
   onSave:v=>{i.paid=true;i.paidDate=v.date;put('invoices',i);put('incomes',{id:uid(),oid:i.oid,date:v.date,amount:v.amount,note:`${t('Invoice')} №${i.no}`,iid:i.id})}})};

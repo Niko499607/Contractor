@@ -1,7 +1,7 @@
 'use strict';
 /* ================= printable documents (always in Russian — legal forms) ================= */
-const co=()=>{const s=DB.set;return{name:s.company||s.director||'__________',dir:s.director||'__________',inn:s.inn||'',ogrn:s.ogrn||'',addr:s.addr||'',phone:s.phone||'',email:s.email||'',bank:s.bank||'',bik:s.bik||'',rs:s.rs||'',ks:s.ks||'',city:s.city||''}};
-const cu=o=>{const c=(o&&by('clients',o.cid))||{};return{name:c.name||'__________',rep:c.rep||c.name||'__________',addr:c.address||'',inn:c.inn||'',phone:c.phone||''}};
+const co=()=>{const s=DB.set;return{name:s.company||s.director||'__________',dir:s.director||'__________',inn:s.inn||'',ogrn:s.ogrn||'',addr:s.addr||'',phone:s.phone||'',email:s.email||'',bank:s.bank||'',bik:s.bik||'',rs:s.rs||'',ks:s.ks||'',city:s.city||'',okpo:s.okpo||'',okdp:s.okdp||''}};
+const cu=o=>{const c=(o&&by('clients',o.cid))||{};return{name:c.name||'__________',rep:c.rep||c.name||'__________',addr:c.address||'',inn:c.inn||'',phone:c.phone||'',okpo:c.okpo||''}};
 const reqLine=(n,a,i,p)=>[n,i?'ИНН '+i:'',a,p?'тел. '+p:''].filter(Boolean).join(', ');
 const U=s=>s?esc(s):'__________';
 const MATS={contractor:'материалов Подрядчика',client:'материалов Заказчика',mixed:'материалов, согласованных Сторонами в Смете'};
@@ -76,32 +76,43 @@ ${hdr([['Объект',esc(o.name)+(o.address?', '+esc(o.address):'')],['Зак�
 <p>Всего: <b>${rubWords(tot)}</b>.</p>${tail}`};
 }
 
+const vatRate=()=>{const v=+DB.set.vat;return v>0?v:0};
+/* estimate position numbers, in the same order as the printed estimate (a work can override it with its own "pos") */
+function estPos(oid){const m=new Map();let n=0;groupBySec(worksOf(oid)).forEach(arr=>arr.forEach(w=>{n++;m.set(w.id,String(w.pos||n))}));return m}
 function ksHeader(a,o,form){
-  const c=co(),k=cu(o);
+  const c=co(),k=cu(o),s=DB.set;
+  const custLine=esc(reqLine(k.name,k.addr,k.inn,k.phone));
+  const inv=o.inv?{line:esc(o.inv),okpo:o.invOkpo||''}:{line:custLine,okpo:k.okpo};
+  const cd=v=>`<td class="code">${v?esc(v):'&nbsp;'}</td>`, lab=t=>`<td class="code">${t}</td>`, e='<td></td>';
+  const okdp=o.okdp||s.okdp||'';
   return `<p class="r"><small>Унифицированная форма № ${form}<br>Утверждена постановлением Госкомстата России от 11.11.99 № 100</small></p>
-<table class="dkv"><tr><td>Инвестор</td><td>${esc(reqLine(k.name,k.addr,k.inn,k.phone))}</td><td class="code">Форма по ОКУД<br>по ОКПО</td><td class="code">${form==='КС-2'?'0322005':'0322001'}<br>&nbsp;</td></tr>
-<tr><td>Заказчик (генподрядчик)</td><td>${esc(reqLine(k.name,k.addr,k.inn,k.phone))}</td><td></td><td></td></tr>
-<tr><td>Подрядчик (субподрядчик)</td><td>${esc(reqLine(c.name,c.addr,c.inn,c.phone))}</td><td></td><td></td></tr>
-<tr><td>Стройка</td><td>${esc(o.name)}${o.address?', '+esc(o.address):''}</td><td></td><td></td></tr>
-<tr><td>Объект</td><td>${esc(o.name)}</td><td></td><td></td></tr>
-<tr><td>Договор подряда (контракт)</td><td>№ ${esc(o.cno||'___')} от ${o.cdate?fd(o.cdate):'__________'}</td><td class="code">номер<br>дата</td><td class="code">${esc(o.cno||'')}<br>${o.cdate?fd(o.cdate):''}</td></tr>
-<tr><td>Вид операции</td><td></td><td></td><td></td></tr></table>`;
+<table class="dkv"><tr>${e}${e}${lab('&nbsp;')}<td class="code"><b>Код</b></td></tr>
+<tr>${e}${e}${lab('Форма по ОКУД')}${cd(form==='КС-2'?'0322005':'0322001')}</tr>
+<tr><td>Инвестор</td><td>${inv.line}</td>${lab('по ОКПО')}${cd(inv.okpo)}</tr>
+<tr><td>Заказчик (генподрядчик)</td><td>${custLine}</td>${lab('по ОКПО')}${cd(k.okpo)}</tr>
+<tr><td>Подрядчик (субподрядчик)</td><td>${esc(reqLine(c.name,c.addr,c.inn,c.phone))}</td>${lab('по ОКПО')}${cd(c.okpo)}</tr>
+<tr><td>Стройка</td><td>${esc(o.name)}${o.address?', '+esc(o.address):''}</td>${e}${e}</tr>
+${form==='КС-2'?`<tr><td>Объект</td><td>${esc(o.name)}</td>${e}${e}</tr>`:''}
+<tr><td>Вид деятельности по ОКДП</td>${e}${lab('&nbsp;')}${cd(okdp)}</tr>
+<tr><td>Договор подряда (контракт)</td><td>№ ${esc(o.cno||'___')} от ${o.cdate?fd(o.cdate):'__________'}</td>${lab('номер<br>дата')}<td class="code">${esc(o.cno||'')}<br>${o.cdate?fd(o.cdate):''}</td></tr>
+<tr><td>Вид операции</td>${e}${e}${e}</tr></table>`;
 }
 function docKS2(aid){
   const a=by('acts',aid),o=by('objects',a.oid),tot=actTotal(a); let n=0,body='';
+  const pm=estPos(o.id);
   const lines=a.lines.filter(l=>l.qty>0);
   groupBySec(lines).forEach((arr,sec)=>{
-    if(sec) body+=`<tr class="dsec"><td colspan="7">${esc(sec)}</td></tr>`;
-    arr.forEach(l=>{n++;body+=`<tr><td class="c">${n}</td><td class="c">${esc(l.code||'')}</td><td>${esc(l.name)}</td><td class="c">${esc(l.unit)}</td><td class="r">${fq(l.qty)}</td><td class="r">${f2(l.price)}</td><td class="r">${f2(l.qty*l.price)}</td></tr>`});
+    if(sec) body+=`<tr class="dsec"><td colspan="8">${esc(sec)}</td></tr>`;
+    arr.forEach(l=>{n++;body+=`<tr><td class="c">${n}</td><td class="c">${esc(l.pos||pm.get(l.wid)||'')}</td><td>${esc(l.name)}</td><td class="c">${esc(l.code||'')}</td><td class="c">${esc(l.unit)}</td><td class="r">${fq(l.qty)}</td><td class="r">${f2(l.price)}</td><td class="r">${f2(l.qty*l.price)}</td></tr>`});
   });
   return {title:'КС-2 №'+a.no,orient:'portrait',html:`${ksHeader(a,o,'КС-2')}
 <h2 class="c">АКТ О ПРИЁМКЕ ВЫПОЛНЕННЫХ РАБОТ</h2>
 <table class="dt small"><thead><tr><th>Номер документа</th><th>Дата составления</th><th colspan="2">Отчётный период</th><th>Сметная (договорная) стоимость, руб.</th></tr><tr><th></th><th></th><th>с</th><th>по</th><th></th></tr></thead>
 <tbody><tr><td class="c">${a.no}</td><td class="c">${fd(a.date)}</td><td class="c">${fd(a.from)}</td><td class="c">${fd(a.to)}</td><td class="r">${f2(contractPrice(o.id))}</td></tr></tbody></table>
 <p>Подрядчик сдал, а Заказчик принял следующие выполненные работы:</p>
-<table class="dt"><thead><tr><th>№ п/п</th><th>Номер единичной расценки</th><th>Наименование работ</th><th>Ед. изм.</th><th>Количество</th><th>Цена за ед., руб.</th><th>Стоимость, руб.</th></tr>
-<tr class="nums"><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th></tr></thead><tbody>${body||'<tr><td colspan="7" class="c">—</td></tr>'}</tbody>
-<tfoot><tr><td colspan="6" class="r"><b>Итого</b></td><td class="r"><b>${f2(tot)}</b></td></tr><tr><td colspan="6" class="r"><b>Всего по акту (без НДС)</b></td><td class="r"><b>${f2(tot)}</b></td></tr></tfoot></table>
+<table class="dt"><thead><tr><th>№ п/п</th><th>Номер позиции по смете</th><th>Наименование работ</th><th>Номер единичной расценки</th><th>Ед. изм.</th><th>Количество</th><th>Цена за ед., руб.</th><th>Стоимость, руб.</th></tr>
+<tr class="nums"><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th></tr></thead><tbody>${body||'<tr><td colspan="8" class="c">—</td></tr>'}</tbody>
+<tfoot><tr><td colspan="7" class="r"><b>Итого</b></td><td class="r"><b>${f2(tot)}</b></td></tr><tr><td colspan="7" class="r"><b>Всего по акту (без НДС)</b></td><td class="r"><b>${f2(tot)}</b></td></tr></tfoot></table>
 <p>Всего по акту: <b>${rubWords(tot)}</b>.</p>${sigBlock('Сдал (Подрядчик)','Принял (Заказчик)')}`};
 }
 function docKS3(aid){
@@ -113,16 +124,18 @@ function docKS3(aid){
   let n=0,body='';
   [...secs].forEach(s=>{n++;body+=`<tr><td class="c">${n}</td><td>${esc(s||'Ремонтно-отделочные работы по договору')}</td><td></td><td class="r">${f2(val(prior,s))}</td><td class="r">${f2(val(inYear,s))}</td><td class="r">${f2(val([a],s))}</td></tr>`});
   const A=r2(sum(prior,actTotal)),B=r2(sum(inYear,actTotal));
+  const vr=vatRate(), vv=x=>r2(x*vr/100), gr=x=>r2(x+vv(x));
+  const vatRow=vr>0?`<td class="r">${f2(vv(A))}</td><td class="r">${f2(vv(B))}</td><td class="r">${f2(vv(tot))}</td>`:`<td class="r">без НДС</td><td class="r">без НДС</td><td class="r">без НДС</td>`;
   return {title:'КС-3 №'+a.no,orient:'portrait',html:`${ksHeader(a,o,'КС-3')}
 <h2 class="c">СПРАВКА О СТОИМОСТИ ВЫПОЛНЕННЫХ РАБОТ И ЗАТРАТ</h2>
 <table class="dt small"><thead><tr><th>Номер документа</th><th>Дата составления</th><th colspan="2">Отчётный период</th></tr><tr><th></th><th></th><th>с</th><th>по</th></tr></thead><tbody><tr><td class="c">${a.no}</td><td class="c">${fd(a.date)}</td><td class="c">${fd(a.from)}</td><td class="c">${fd(a.to)}</td></tr></tbody></table>
 <table class="dt"><thead><tr><th rowspan="2">№ п/п</th><th rowspan="2">Наименование пусковых комплексов, этапов, объектов, видов выполненных работ, оборудования, затрат</th><th rowspan="2">Код</th><th colspan="3">Стоимость выполненных работ и затрат, руб.</th></tr>
 <tr><th>с начала проведения работ</th><th>с начала года</th><th>в том числе за отчётный период</th></tr><tr class="nums"><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th></tr></thead>
-<tbody>${body||'<tr><td colspan="6" class="c">—</td></tr>'}</tbody>
-<tfoot><tr><td colspan="3" class="r"><b>Всего затрат</b></td><td class="r"><b>${f2(A)}</b></td><td class="r"><b>${f2(B)}</b></td><td class="r"><b>${f2(tot)}</b></td></tr>
-<tr><td colspan="3" class="r">Сумма НДС</td><td class="r">без НДС</td><td class="r">без НДС</td><td class="r">без НДС</td></tr>
-<tr><td colspan="3" class="r"><b>Всего с учётом НДС</b></td><td class="r"><b>${f2(A)}</b></td><td class="r"><b>${f2(B)}</b></td><td class="r"><b>${f2(tot)}</b></td></tr></tfoot></table>
-<p>Всего за отчётный период: <b>${rubWords(tot)}</b>.</p>${sigBlock('Сдал (Подрядчик)','Принял (Заказчик)')}`};
+<tbody><tr><td></td><td><b>Всего работ и затрат, включаемых в стоимость работ</b><br>в том числе:</td><td></td><td class="r"><b>${f2(A)}</b></td><td class="r"><b>${f2(B)}</b></td><td class="r"><b>${f2(tot)}</b></td></tr>${body||'<tr><td colspan="6" class="c">—</td></tr>'}</tbody>
+<tfoot><tr><td colspan="3" class="r"><b>Итого</b></td><td class="r"><b>${f2(A)}</b></td><td class="r"><b>${f2(B)}</b></td><td class="r"><b>${f2(tot)}</b></td></tr>
+<tr><td colspan="3" class="r">Сумма НДС</td>${vatRow}</tr>
+<tr><td colspan="3" class="r"><b>Всего с учётом НДС</b></td><td class="r"><b>${f2(gr(A))}</b></td><td class="r"><b>${f2(gr(B))}</b></td><td class="r"><b>${f2(gr(tot))}</b></td></tr></tfoot></table>
+<p>Всего за отчётный период: <b>${rubWords(gr(tot))}</b>.</p>${sigBlock('Сдал (Подрядчик)','Принял (Заказчик)')}`};
 }
 function docSimpleAct(aid){
   const a=by('acts',aid),o=by('objects',a.oid),c=co(),k=cu(o),tot=actTotal(a);let n=0;

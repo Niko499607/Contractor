@@ -94,6 +94,8 @@ const T=[
 ['Код','Code','Šifra'],['Стоимость выполненных работ и затрат, руб.','Cost of completed works and expenses, RUB','Vrednost izvršenih radova i troškova, RUB'],
 ['с начала проведения работ','since the start of the works','od početka radova'],['с начала года','since the start of the year','od početka godine'],['в том числе за отчётный период','of which for the reporting period','od toga za izveštajni period'],
 ['Всего затрат','Total expenses','Ukupni troškovi'],['Сумма НДС','VAT amount','Iznos PDV'],['без НДС','excl. VAT','bez PDV'],['Всего с учётом НДС','Total including VAT','Ukupno sa PDV'],['Всего за отчётный период:','Total for the reporting period:','Ukupno za izveštajni period:'],
+['Вид деятельности по ОКДП','Type of activity per OKDP','Vrsta delatnosti po OKDP'],['Номер позиции по смете','Estimate item no.','Broj stavke predmera'],
+['Всего работ и затрат, включаемых в стоимость работ','Total works and expenses included in the cost of works','Ukupno radova i troškova uključenih u vrednost radova'],['в том числе:','of which:','od toga:'],
 /* ---- simple certificate ---- */
 ['АКТ № {0}','CERTIFICATE No. {0}','AKT br. {0}'],['сдачи-приёмки выполненных работ','of handover and acceptance of completed works','o primopredaji izvršenih radova'],
 ['Исполнитель:','Contractor:','Izvršilac:'],['Заказчик:','Client:','Naručilac:'],
