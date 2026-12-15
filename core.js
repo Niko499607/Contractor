@@ -53,7 +53,7 @@ const accts=()=>{try{return JSON.parse(localStorage.getItem('st_accounts')||'[]'
 const setAccts=a=>localStorage.setItem('st_accounts',JSON.stringify(a));
 let acct=null,KEY=null,DB=null,_saveT=null;
 
-const COLS=['clients','objects','works','acts','invoices','workers','time','pays','expenses','incomes','safety','tasks','photos','price','inventory','permits','ppe','aosr','mats'];
+const COLS=['clients','objects','works','acts','invoices','workers','time','pays','expenses','incomes','safety','tasks','photos','price','inventory','permits','ppe','aosr','mats','letters','tpls'];
 function emptyDB(owner){const d={v:1,tomb:{},set:{u:0,owner:owner||'',form:'ip',company:'',director:'',inn:'',ogrn:'',addr:'',phone:'',email:'',bank:'',bik:'',rs:'',ks:'',taxRate:6,nextInv:1,warranty:12,penalty:0.1}};COLS.forEach(c=>d[c]=[]);return d}
 
 async function persistNow(){ if(!acct||!DB||!KEY)return; try{localStorage.setItem('st_d_'+acct.id,await encStr(KEY,JSON.stringify(DB)))}catch(e){console.error('save failed',e);toast(t('Could not save: storage full?'))} }
